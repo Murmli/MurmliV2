@@ -21,11 +21,11 @@
 						<p class="wrap-anywhere text-muted-foreground tabular-nums">Seit {{ lastChange.changedAt | date: "dd.MM.yyyy, HH:mm" }} Uhr, veranlasst von {{ lastChange.changedBy ?? "einem gelöschten Konto" }}.</p>
 					}
 				</div>
-				@switch (status()) {
-					@case ("paused") {
+				@switch (switchForm.status()) {
+					@case ("switched-on") {
 						<p role="status" appMessage="success">Die KI wurde pausiert. Das gilt spätestens nach {{ page.appliesWithin }} überall.</p>
 					}
-					@case ("started") {
+					@case ("switched-off") {
 						<p role="status" appMessage="success">Die KI wurde gestartet. Das gilt spätestens nach {{ page.appliesWithin }} überall.</p>
 					}
 				}
@@ -34,7 +34,7 @@
 						<app-progress-message>Der Stand wird neu geladen.</app-progress-message>
 					} @else {
 						<p role="alert" appMessage="warning">
-							@switch (status()) {
+							@switch (switchForm.status()) {
 								@case ("outcome-unknown") {
 									Es ist unklar, ob die Änderung gespeichert wurde. Lade den Stand neu, bevor du es noch einmal versuchst.
 								}
@@ -47,11 +47,11 @@
 							}
 						</p>
 					}
-					<button hlmBtn type="button" variant="outline" [attr.aria-disabled]="store.isRefreshing()" (click)="refresh()">Stand neu laden</button>
+					<button hlmBtn type="button" variant="outline" [attr.aria-disabled]="store.isRefreshing()" (click)="switchForm.reload()">Stand neu laden</button>
 				} @else {
-					<form [formRoot]="reasonForm" class="flex w-full max-w-xl flex-col gap-4" [attr.aria-label]="changeLabel">
-						<app-reason-field hint="Sie steht nur hier im Admin-Bereich." [field]="reasonForm" [isRefused]="isRefused()" />
-						@switch (status()) {
+					<form [formRoot]="switchForm.reasonForm" class="flex w-full max-w-xl flex-col gap-4" [attr.aria-label]="changeLabel">
+						<app-reason-field hint="Sie steht nur hier im Admin-Bereich." [field]="switchForm.reasonForm" [isRefused]="switchForm.isRefused()" />
+						@switch (switchForm.status()) {
 							@case ("saving") {
 								<app-progress-message>Die Änderung wird gespeichert.</app-progress-message>
 							}
@@ -67,7 +67,7 @@
 							}
 						}
 						<div>
-							<button hlmBtn type="submit" [attr.aria-disabled]="status() === 'saving'">{{ changeLabel }}</button>
+							<button hlmBtn type="submit" [attr.aria-disabled]="switchForm.status() === 'saving'">{{ changeLabel }}</button>
 							<app-confirm-dialog [heading]="changeLabel + '?'" [confirmLabel]="page.isPaused ? 'Starten' : 'Pausieren'">
 								@if (page.isPaused) {
 									<p>Das betrifft alle Konten. Wartende Einträge werden der Reihe nach bereinigt und dafür Credits abgebucht.</p>
@@ -78,7 +78,7 @@
 								}
 								<dl class="confirmation-details mt-3">
 									<dt>Begründung</dt>
-									<dd>{{ reason().trim() }}</dd>
+									<dd>{{ switchForm.reason().trim() }}</dd>
 								</dl>
 							</app-confirm-dialog>
 						</div>

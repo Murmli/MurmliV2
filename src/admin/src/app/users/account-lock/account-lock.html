@@ -9,11 +9,11 @@
 			@if (lock) {
 				<p>{{ lock.isLocked ? lockedText() : unlockedText() }}</p>
 			}
-			@switch (status()) {
-				@case ("locked") {
+			@switch (switchForm.status()) {
+				@case ("switched-on") {
 					<p role="status" appMessage="success">Die Sperre wurde gesetzt.</p>
 				}
-				@case ("lifted") {
+				@case ("switched-off") {
 					<p role="status" appMessage="success">Die Sperre wurde aufgehoben.</p>
 				}
 			}
@@ -24,7 +24,7 @@
 					<p role="alert" appMessage="error">Die Sperre konnte nicht geladen werden.</p>
 				} @else {
 					<p role="alert" appMessage="warning">
-						@switch (status()) {
+						@switch (switchForm.status()) {
 							@case ("outcome-unknown") {
 								Es ist unklar, ob die Änderung gespeichert wurde. Lade den Stand neu, bevor du es noch einmal versuchst.
 							}
@@ -38,11 +38,11 @@
 					</p>
 				}
 				@let loadLabel = lock ? "Stand neu laden" : "Erneut versuchen";
-				<button hlmBtn type="button" variant="outline" [attr.aria-label]="loadLabel + ': ' + heading()" [attr.aria-disabled]="store().isLoading()" (click)="load()">{{ loadLabel }}</button>
+				<button hlmBtn type="button" variant="outline" [attr.aria-label]="loadLabel + ': ' + heading()" [attr.aria-disabled]="store().isLoading()" (click)="switchForm.reload()">{{ loadLabel }}</button>
 			} @else if (!lock) {
 				<app-progress-message>Die Sperre wird geladen.</app-progress-message>
 			} @else if (isBlocked()) {
-				@switch (status()) {
+				@switch (switchForm.status()) {
 					@case ("conflict")
 					@case ("conflict-not-loaded")
 					@case ("failed") {
@@ -51,9 +51,9 @@
 				}
 				<ng-content select="[blockedReason]" />
 			} @else {
-				<form [formRoot]="reasonForm" class="flex w-full max-w-xl flex-col gap-4" [attr.aria-label]="changeLabel">
-					<app-reason-field hint="In der App sieht die Person sie nie, sie steht nur hier im Admin-Bereich." [field]="reasonForm" [isRefused]="isRefused()" />
-					@switch (status()) {
+				<form [formRoot]="switchForm.reasonForm" class="flex w-full max-w-xl flex-col gap-4" [attr.aria-label]="changeLabel">
+					<app-reason-field hint="In der App sieht die Person sie nie, sie steht nur hier im Admin-Bereich." [field]="switchForm.reasonForm" [isRefused]="switchForm.isRefused()" />
+					@switch (switchForm.status()) {
 						@case ("saving") {
 							<app-progress-message>Die Änderung wird gespeichert.</app-progress-message>
 						}
@@ -69,7 +69,7 @@
 						}
 					}
 					<div>
-						<button hlmBtn type="submit" [attr.aria-disabled]="status() === 'saving'">{{ changeLabel }}</button>
+						<button hlmBtn type="submit" [attr.aria-disabled]="switchForm.status() === 'saving'">{{ changeLabel }}</button>
 					</div>
 				</form>
 				<app-confirm-dialog [heading]="changeLabel + '?'" [confirmLabel]="lock.isLocked ? 'Aufheben' : 'Sperren'">
@@ -77,7 +77,7 @@
 					<p class="font-mono text-xs/5 break-all text-muted-foreground">{{ account()?.accountId }}</p>
 					<dl class="confirmation-details my-3">
 						<dt>Begründung</dt>
-						<dd>{{ reason().trim() }}</dd>
+						<dd>{{ switchForm.reason().trim() }}</dd>
 					</dl>
 					@if (lock.isLocked) {
 						<ng-content select="[liftEffect]" />
