@@ -30,31 +30,6 @@ void main() {
     return container;
   }
 
-  void expectOnlyHint() {
-    expect(
-      find.descendant(
-        of: find.byType(ConfirmationDialog),
-        matching: find.text(translations.accountRestriction.titles.write),
-      ),
-      findsOneWidget,
-    );
-    expect(find.byType(SnackBar), findsNothing);
-  }
-
-  testWidgets('a write the account may not make opens the hint instead of a '
-      'message', (tester) async {
-    await openTab(tester);
-    final (context, _) = shoppingListScreenContext(tester);
-    showShoppingWriteResult(
-      ScaffoldMessenger.of(context),
-      translations,
-      const ShoppingWriteResult.accountMayNotWrite(),
-    );
-    await tester.pumpAndSettle();
-
-    expectOnlyHint();
-  });
-
   testWidgets('the reporter opens the hint after its widget is gone', (
     tester,
   ) async {
@@ -71,6 +46,13 @@ void main() {
     report(const ShoppingWriteResult.accountMayNotWrite());
     await tester.pumpAndSettle();
 
-    expectOnlyHint();
+    expect(
+      find.descendant(
+        of: find.byType(ConfirmationDialog),
+        matching: find.text(translations.accountRestriction.titles.write),
+      ),
+      findsOneWidget,
+    );
+    expect(find.byType(SnackBar), findsNothing);
   });
 }

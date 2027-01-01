@@ -61,8 +61,6 @@ class ShoppingSyncNotices extends _$ShoppingSyncNotices {
     );
   }
 
-  /// Whether the account is known to have the right to write by now, so a
-  /// rejection because of it no longer needs an explanation.
   Future<bool> accountMayWriteAgain() async =>
       (await readStoredAccountStatus(ref.container))?.mayWrite ?? false;
 

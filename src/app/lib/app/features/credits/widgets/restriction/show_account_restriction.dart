@@ -7,7 +7,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../i18n/strings.g.dart';
 import '../../../../core/account_status/account_rights_provider.dart';
 import '../../../../core/account_status/current_account_status_provider.dart';
-import '../../../../core/purchases/report/purchase_report_progress.dart';
 import '../../../../core/purchases/report/purchase_reporter_provider.dart';
 import '../../../../core/purchases/subscription/purchases_account_provider.dart';
 import '../../../../core/router/app_router.dart';
@@ -15,10 +14,10 @@ import '../../../../core/router/app_router_provider.dart';
 import '../../../../ui_kit/components/dialogs/confirmation_dialog.dart';
 import '../../../../ui_kit/components/sheets/overlay_route_settings.dart';
 import '../../../../ui_kit/foundations/app_symbols.dart';
-import '../../models/restriction/account_restriction_of.dart';
 import '../../models/restriction/restricted_action.dart';
 import '../../providers/account_restriction_open_provider.dart';
 import '../../views/account_restriction_texts.dart';
+import 'account_restriction_content.dart';
 
 /// Whether the account may do [action]; if not, the hint opens.
 bool ensureAccountMay(WidgetRef ref, RestrictedAction action) {
@@ -53,7 +52,11 @@ Future<void> showAccountRestriction(
     return;
   }
   final translations = context.t;
-  final texts = translations.accountRestriction;
+  final (:message, :actionLabel) = accountRestrictionContent(
+    translations,
+    container.read(currentAccountStatusProvider),
+    container.read(purchaseReporterProvider),
+  );
   final open = container.read(accountRestrictionOpenProvider.notifier)
     ..set(isOpen: true);
   final bool isConfirmed;
@@ -62,17 +65,9 @@ Future<void> showAccountRestriction(
       context,
       icon: Symbols.card_membership_rounded,
       title: accountRestrictionTitle(translations, action),
-      message: accountRestrictionMessage(
-        translations,
-        accountRestrictionOf(
-          container.read(currentAccountStatusProvider),
-          container.read(purchaseReporterProvider),
-        ),
-      ),
-      cancelLabel: texts.close,
-      confirmLabel: _isPurchaseWaiting(container)
-          ? texts.toPurchase
-          : texts.toSubscription,
+      message: message,
+      cancelLabel: translations.accountRestriction.close,
+      confirmLabel: actionLabel,
       routeSettings: routeSettings,
     );
   } finally {
@@ -92,7 +87,7 @@ void openSubscription(ProviderContainer container, RestrictedAction action) {
     return;
   }
   final PageRouteInfo<Object?> target =
-      _isPurchaseWaiting(container) ||
+      isPurchaseWaiting(container.read(purchaseReporterProvider)) ||
           !container.read(purchasesAccountProvider).isSdkUsable
       ? const CreditsRoute()
       : const PaywallRoute();
@@ -111,6 +106,3 @@ bool _isAllowed(ProviderContainer container, RestrictedAction action) {
     RestrictedAction.takeOverOwnership => rights.mayTakeOverOwnership,
   };
 }
-
-bool _isPurchaseWaiting(ProviderContainer container) =>
-    container.read(purchaseReporterProvider) != PurchaseReportProgress.none;

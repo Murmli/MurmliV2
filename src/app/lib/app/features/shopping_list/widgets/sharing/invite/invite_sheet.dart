@@ -7,13 +7,11 @@ import '../../../../../../i18n/strings.g.dart';
 import '../../../../../core/account_status/account_rights_provider.dart';
 import '../../../../../core/account_status/current_account_status_provider.dart';
 import '../../../../../core/lifecycle/app_foreground_provider.dart';
-import '../../../../../core/purchases/report/purchase_report_progress.dart';
 import '../../../../../core/purchases/report/purchase_reporter_provider.dart';
 import '../../../../../core/time/clock_provider.dart';
 import '../../../../../ui_kit/components/sheets/bottom_sheet_frame.dart';
-import '../../../../credits/models/restriction/account_restriction_of.dart';
 import '../../../../credits/models/restriction/restricted_action.dart';
-import '../../../../credits/views/account_restriction_texts.dart';
+import '../../../../credits/widgets/restriction/account_restriction_content.dart';
 import '../../../../credits/widgets/restriction/show_account_restriction.dart';
 import '../../../providers/sharing/invite/invitation_qr_code_provider.dart';
 import '../../../providers/sharing/invite/invite_to_list_provider.dart';
@@ -66,17 +64,14 @@ class InviteSheet extends ConsumerWidget {
     if (ref.watch(accountRightsProvider.select((rights) => rights.mayShare))) {
       return null;
     }
-    final translations = context.t;
-    final texts = translations.accountRestriction;
-    final purchase = ref.watch(purchaseReporterProvider);
+    final (:message, :actionLabel) = accountRestrictionContent(
+      context.t,
+      ref.watch(currentAccountStatusProvider),
+      ref.watch(purchaseReporterProvider),
+    );
     return (
-      message: accountRestrictionMessage(
-        translations,
-        accountRestrictionOf(ref.watch(currentAccountStatusProvider), purchase),
-      ),
-      actionLabel: purchase == PurchaseReportProgress.none
-          ? texts.toSubscription
-          : texts.toPurchase,
+      message: message,
+      actionLabel: actionLabel,
       onAction: () => openSubscription(
         ProviderScope.containerOf(context, listen: false),
         RestrictedAction.share,

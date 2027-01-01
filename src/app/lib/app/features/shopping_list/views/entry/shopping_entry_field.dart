@@ -17,7 +17,6 @@ class ShoppingEntryField extends StatelessWidget {
   final ValueChanged<String> onSubmitted;
   final String initialText;
 
-  /// Locks the field while set.
   final VoidCallback? onLockedTap;
 
   @override

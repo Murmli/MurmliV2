@@ -29,7 +29,6 @@ sealed class InviteState with InviteStateMappable {
     _ => InviteFailed(failure),
   };
 
-  /// Leaves only what does not need the right to share.
   InviteState withoutSharing() => switch (this) {
     InviteOpened(:final failure) && final opened => opened.copyWith(
       shownInvitationId: null,

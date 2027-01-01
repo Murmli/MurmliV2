@@ -39,8 +39,7 @@ class AccountSettingsSync extends _$AccountSettingsSync {
   }
 
   /// Changes the language of the device and, once the first sync of the
-  /// signed-in account has completed, of the account. While the account may
-  /// not write, only the device changes until it may again.
+  /// signed-in account has completed, of the account.
   Future<void> setLanguage(AppLanguage language) => _operations.add(() async {
     await _writeToAccountIfReady(
       (repository) => repository.setLanguage(language),
@@ -49,8 +48,7 @@ class AccountSettingsSync extends _$AccountSettingsSync {
   });
 
   /// Changes the error reports of the device and, once the first sync of the
-  /// signed-in account has completed, of the account. While the account may
-  /// not write, only the device changes until it may again.
+  /// signed-in account has completed, of the account.
   Future<void> setSendErrorReports(bool sendErrorReports) =>
       _operations.add(() async {
         await _writeToAccountIfReady(

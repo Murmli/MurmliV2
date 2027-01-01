@@ -51,7 +51,6 @@ class ShoppingListOpenedView extends HookWidget {
   final VoidCallback onClearChecked;
   final RefreshCallback onRefresh;
 
-  /// Locks the entry field while set.
   final VoidCallback? onLockedEntryTap;
 
   /// The people of a shared list by member id, empty for any other list.

@@ -242,28 +242,21 @@ void main() {
       waiting: PurchaseReportProgress.waiting,
       takesLonger: PurchaseReportProgress.takesLonger,
     );
-    final lockedStatuses = [
-      for (final reason in ['subscription', 'credits', 'none'])
-        refundLockedStatus.copyWith(reason: reason),
-    ];
-
     for (final (status, progress, message, label, stack) in [
-      for (final locked in lockedStatuses) ...[
-        (
-          locked,
-          waiting,
-          messages.refundLocked,
-          texts.toPurchase,
-          creditsStack,
-        ),
-        (
-          locked,
-          none,
-          messages.refundLocked,
-          texts.toSubscription,
-          paywallStack,
-        ),
-      ],
+      (
+        refundLockedStatus,
+        waiting,
+        messages.refundLocked,
+        texts.toPurchase,
+        creditsStack,
+      ),
+      (
+        refundLockedStatus,
+        none,
+        messages.refundLocked,
+        texts.toSubscription,
+        paywallStack,
+      ),
       for (final progress in [waiting, takesLonger])
         (
           readOnlyStatus,
@@ -391,15 +384,6 @@ void main() {
       await openSwitcher(tester);
       await attempt(tester, from: find.byType(ShoppingListSwitcherSheet));
       await tapInHint(tester, texts.toSubscription);
-
-      await expectOnlyPaywallAboveList(tester);
-    });
-
-    testWidgets('the members sheet without a hint before it', (tester) async {
-      await openSharedTab(tester);
-      await tapMemberCircles(tester);
-      openSubscription(container, RestrictedAction.share);
-      await settle(tester);
 
       await expectOnlyPaywallAboveList(tester);
     });

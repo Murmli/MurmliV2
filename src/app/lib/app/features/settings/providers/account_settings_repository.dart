@@ -60,8 +60,8 @@ class AccountSettingsRepository {
     required AppLanguage deviceLanguage,
     required bool? deviceSendsErrorReports,
   }) => _syncCore.write((transaction) async {
-    // Also without the right to write: merged later, off taken from the
-    // account would count as a choice of the device and beat a newer on.
+    // Also without the right to write: merged later, an "off" taken from the
+    // account would count as a choice of the device and beat a newer "on".
     if (!await _isReconciled()) {
       await _mergeDevice(transaction, deviceLanguage, deviceSendsErrorReports);
     }
@@ -152,7 +152,6 @@ class AccountSettingsRepository {
     await _database.delete(_database.accountSettingsOverrides).go();
   }
 
-  /// `null` if the account keeps its value.
   bool? _errorReportsToSend({required bool? device, required bool? account}) =>
       switch (device) {
         false when account != false => false,

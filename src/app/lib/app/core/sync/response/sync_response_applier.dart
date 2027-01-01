@@ -163,7 +163,6 @@ class SyncResponseApplier {
       command.kind == SyncCommandKind.create.name &&
       local.dataTypeNamed(command.dataType)?.rootScopeKind != null;
 
-  /// Returns the label the scope had.
   Future<String?> _removeScopeWithCommands(String scopeId) async {
     final scope = await (_database.select(
       _database.syncScopes,
@@ -401,13 +400,10 @@ class SyncResponseApplier {
 
 ({SyncResultStatus status, SyncRejectionReason? reason}) _decisionOf(
   SyncCommandResult result,
-) => switch (result) {
-  SyncCommandResult(
-    status: SyncResultStatus.alreadyProcessed,
-    original: SyncOriginalResult(:final status, :final reason),
-  ) ||
-  SyncCommandResult(
-    :final status,
-    :final reason,
-  ) => (status: status, reason: reason),
-};
+) {
+  if (result.status != SyncResultStatus.alreadyProcessed) {
+    return (status: result.status, reason: result.reason);
+  }
+  final original = result.original!;
+  return (status: original.status, reason: original.reason);
+}
