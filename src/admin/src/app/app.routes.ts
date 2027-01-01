@@ -9,6 +9,7 @@ import { Start } from "./start/start";
 import { AccountCredits } from "./users/account-credits/account-credits";
 import { hasAccountId } from "./users/account-id";
 import { AccountPage } from "./users/account-page/account-page";
+import { AccountRole } from "./users/account-role/account-role";
 import { AccountSearch } from "./users/account-search/account-search";
 import { Users } from "./users/users/users";
 
@@ -40,6 +41,7 @@ export const routes: Routes = [
 							(page: AccountCredits | null) => page?.confirmLeave() ?? true,
 						],
 					},
+					{ path: "rolle", component: AccountRole, title: "Rolle" },
 				],
 			},
 		],

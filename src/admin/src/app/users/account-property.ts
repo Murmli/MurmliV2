@@ -1,0 +1,105 @@
+import { HttpClient } from "@angular/common/http";
+import { inject } from "@angular/core";
+import {
+	patchState,
+	signalStoreFeature,
+	withHooks,
+	withMethods,
+	withState,
+} from "@ngrx/signals";
+import { firstValueFrom } from "rxjs";
+import { CONFIGURATION } from "../configuration";
+import { hasProblemType } from "../shared/problem-type";
+import { sequential } from "../shared/sequential";
+import { storeChange } from "../shared/stored-change";
+import { isAccountMissing } from "./account-missing";
+import { AccountStore } from "./account-store";
+
+interface AccountProperty {
+	/** The endpoints below `/v1/admin/accounts`. A change answers like a read. */
+	readonly readPath: string;
+	readonly changePath: string;
+	readonly conflictType: string;
+}
+
+interface AccountPropertyState<Details> {
+	readonly details: Details | null;
+	readonly isLoading: boolean;
+	/** What is shown may be old. No change may start from it: naming only the wanted state, it would undo one made in between. */
+	readonly hasFailed: boolean;
+}
+
+/** Something about an account that a person switches on and off, such as its role, with its history. */
+export function withAccountProperty<Details>({
+	readPath,
+	changePath,
+	conflictType,
+}: AccountProperty) {
+	return signalStoreFeature(
+		withState<AccountPropertyState<Details>>({
+			details: null,
+			isLoading: false,
+			hasFailed: false,
+		}),
+		withMethods(
+			(
+				store,
+				accountStore = inject(AccountStore),
+				http = inject(HttpClient),
+				url = `${inject(CONFIGURATION).apiOrigin}/v1/admin/accounts`,
+			) => {
+				const send = (path: string, change?: object) =>
+					http.post<Details>(`${url}/${path}`, {
+						accountId: accountStore.account()?.accountId,
+						...change,
+					});
+
+				const refresh = sequential(async () => {
+					patchState(store, { isLoading: true });
+					try {
+						const details = await firstValueFrom(send(readPath));
+						patchState(store, { details, isLoading: false, hasFailed: false });
+						return true;
+					} catch (error) {
+						if (isAccountMissing(error)) {
+							accountStore.markMissing();
+						}
+						patchState(store, { isLoading: false, hasFailed: true });
+						return false;
+					}
+				});
+
+				return {
+					/** Never fails, the outcome is in the signals. */
+					async load(): Promise<void> {
+						if (!store.isLoading()) {
+							await refresh();
+						}
+					},
+					async _change(
+						change: object,
+						isStored: (details: Details) => boolean,
+					) {
+						const outcome = await storeChange({
+							request: send(changePath, change),
+							conflictType,
+							refresh,
+							isStored: () => {
+								const details = store.details();
+								return details !== null && isStored(details);
+							},
+							// Not `account-gone` as well, that is the account of the person here
+							readRefusal: (error) =>
+								hasProblemType(error, "account-not-found") ? "missing" : null,
+						});
+						if (outcome === "missing") {
+							accountStore.markMissing();
+						}
+						return outcome;
+					},
+				};
+			},
+		),
+		withHooks({ onInit: ({ load }) => void load() }),
+	);
+}

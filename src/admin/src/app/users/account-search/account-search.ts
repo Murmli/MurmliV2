@@ -16,11 +16,14 @@ import { Session } from "../../session/session";
 import { Message } from "../../shared/message/message";
 import { ProgressMessage } from "../../shared/progress-message/progress-message";
 import { isAccountId } from "../account-id";
+import { AccountList } from "../account-list/account-list";
+import { AccountListsStore } from "../account-lists-store";
 import { AccountSearchStore } from "../account-search-store";
 import { describeAmount, describeDay } from "../credit-correction-value";
 
 @Component({
 	imports: [
+		AccountList,
 		FormField,
 		FormRoot,
 		HlmButtonImports,
@@ -31,11 +34,13 @@ import { describeAmount, describeDay } from "../credit-correction-value";
 		ProgressMessage,
 		RouterLink,
 	],
+	providers: [AccountListsStore],
 	selector: "app-account-search",
 	templateUrl: "./account-search.html",
 })
 export class AccountSearch {
 	protected readonly store = inject(AccountSearchStore);
+	protected readonly lists = inject(AccountListsStore);
 	protected readonly describeAmount = describeAmount;
 	protected readonly describeDay = describeDay;
 	private readonly router = inject(Router);

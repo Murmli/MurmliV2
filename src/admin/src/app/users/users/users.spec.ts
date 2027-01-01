@@ -32,10 +32,12 @@ import type {
 	Account,
 	AccountSearchResult,
 	BookedCreditCorrection,
+	ListedAccounts,
 } from "../account";
 
 describe("Users", () => {
 	const accountsUrl = `${apiOrigin}/v1/admin/accounts`;
+	const adminsUrl = `${accountsUrl}/admins`;
 	const account: Account = {
 		accountId: "3f1c0f5e-0000-4000-8000-000000000001",
 		displayName: "Erika Beispiel",
@@ -65,12 +67,17 @@ describe("Users", () => {
 		page = harness.fixture.nativeElement;
 		TestBed.inject(Router).setUpLocationChangeListener();
 		await settle();
+		await answer(expectAdmins(), { accounts: [] });
 	});
 
 	afterEach(() => {
 		vi.useRealTimers();
+		// Every return to the search asks for them again
+		backend.match(adminsUrl);
 		backend.verify();
 	});
+
+	const expectAdmins = () => backend.expectOne(adminsUrl);
 
 	const expectSearch = () => backend.expectOne(`${accountsUrl}/search`);
 
@@ -296,6 +303,69 @@ describe("Users", () => {
 				expect(readHits()[0]).toContain("Kontostand 7");
 			},
 		);
+	});
+
+	describe("accounts with access", () => {
+		const readList = () =>
+			Array.from(page.querySelectorAll("app-account-list li"), (entry) =>
+				readTexts("p", entry),
+			);
+
+		async function returnToSearch(): Promise<void> {
+			await open(`/user/${account.accountId}`);
+			await showAccount();
+			await click("Anderes Konto wählen");
+		}
+
+		it("lists all of them anew on every visit, and an entry leads to the account", async () => {
+			const twin = "3f1c0f5e-0000-4000-8000-000000000002";
+			await returnToSearch();
+
+			expect(readTexts("[role=status]")).toEqual(["Die Liste wird geladen."]);
+
+			await answer(expectAdmins(), {
+				accounts: [
+					{ accountId: account.accountId, displayName: "Erika Beispiel" },
+					{ accountId: twin, displayName: null },
+				],
+			} satisfies ListedAccounts);
+
+			expect(readList()).toEqual([
+				["Erika Beispiel", account.accountId],
+				["Ohne Anzeigenamen", twin],
+			]);
+
+			await click(`Öffnen: Ohne Anzeigenamen, ${twin}`);
+
+			expect(readAddress()).toBe(`/user/${twin}`);
+
+			await showAccount({ accountId: twin });
+		});
+
+		it("offers a retry when they cannot be loaded, and the search goes on", async () => {
+			const retry = "Liste erneut laden: Konten mit Zugang";
+			await returnToSearch();
+			await refuse(expectAdmins(), 503);
+
+			expect(readAlerts()).toEqual(["Die Liste konnte nicht geladen werden."]);
+
+			await search("Erika");
+			await showAccount();
+
+			expect(readHits()).toHaveLength(1);
+
+			findButton(retry).focus();
+			await click(retry);
+
+			expect(readAlerts()).toEqual([]);
+
+			await answer(expectAdmins(), {
+				accounts: [{ accountId: ownAccountId, displayName: "Max Muster" }],
+			} satisfies ListedAccounts);
+
+			expect(readList()).toEqual([["Max Muster", ownAccountId]]);
+			expect(document.activeElement?.textContent).toBe("Konten mit Zugang");
+		});
 	});
 
 	describe("account", () => {

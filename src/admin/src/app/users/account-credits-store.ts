@@ -17,6 +17,7 @@ import type {
 	BookedCreditCorrection,
 	CreditCorrection,
 } from "./account";
+import { isAccountMissing } from "./account-missing";
 import { AccountStore } from "./account-store";
 
 interface PreparedCorrection extends CreditCorrection {
@@ -192,10 +193,3 @@ export const AccountCreditsStore = signalStore(
 		},
 	),
 );
-
-function isAccountMissing(error: unknown): boolean {
-	return (
-		hasProblemType(error, "account-not-found") ||
-		hasProblemType(error, "account-gone")
-	);
-}

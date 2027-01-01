@@ -13,6 +13,22 @@ export interface AccountSearchResult {
 	readonly hasMore: boolean;
 }
 
+export interface ListedAccounts {
+	readonly accounts: readonly Pick<Account, "accountId" | "displayName">[];
+}
+
+export interface AdminRoleChange {
+	readonly isGranted: boolean;
+	readonly changedAt: number;
+	readonly changedBy: string | null;
+}
+
+export interface AccountRole {
+	readonly hasAdminRole: boolean;
+	/** The newest first. */
+	readonly changes: readonly AdminRoleChange[];
+}
+
 /** A negative amount is a deduction. */
 export interface CreditCorrection {
 	readonly amount: number;
