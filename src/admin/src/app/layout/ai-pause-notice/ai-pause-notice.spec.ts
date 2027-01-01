@@ -84,6 +84,14 @@ describe("AiPauseNotice", () => {
 		expect(readText(notice)).toBe(isPausing);
 	});
 
+	it("asks nothing when only the query of the page changes", async () => {
+		await open("/ki-verbrauch");
+		await answer(expectLoad(), { isPaused: true });
+		await visit("/ki-verbrauch?von=2026-02-01&bis=2026-02-02");
+
+		expect(readText(notice)).toBe(isPausing);
+	});
+
 	it("says that the state could not be loaded and tries again with the next page", async () => {
 		await open("/ki-preise");
 		await refuse(expectLoad(), 503);
