@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:app/app/core/account_status/account_status_data_type.dart';
 import 'package:app/app/core/database/app_database.dart';
 import 'package:app/app/core/sync/sync_core.dart';
 import 'package:app/app/features/shopping_list/data/lists/shopping_list_repository.dart';
@@ -13,6 +14,7 @@ import 'package:app/app/features/shopping_list/sync/shopping_list_data_type.dart
 import 'package:app/app/features/shopping_list/sync/shopping_list_item_data_type.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../../../helpers/account_statuses.dart';
 import '../../../../core/sync/sync_test_setup.dart';
 
 Map<String, Object?> listBlock(
@@ -90,7 +92,11 @@ void main() {
 
   setUp(() async {
     harness = await SyncTestHarness.start(
-      dataTypes: const [ShoppingListDataType(), ShoppingListItemDataType()],
+      dataTypes: const [
+        ShoppingListDataType(),
+        ShoppingListItemDataType(),
+        AccountStatusDataType(),
+      ],
     );
     repository = harness.container.read(shoppingListRepositoryProvider);
   });
@@ -580,6 +586,23 @@ void main() {
       expect(await readListRows(), isEmpty);
       expect(await readItemRows(), isEmpty);
       expect(await harness.readScopeIds(), isNot(contains('list-a')));
+    });
+
+    test('without the right to write removes an own list and queues only its '
+        'delete', () async {
+      await harness.completeFirstRound(
+        records: [accountStatusRecord(readOnlyStatus)],
+        scopes: [
+          listBlock('list-a', 'Alpha', items: [itemRecord('item-1')]),
+        ],
+      );
+
+      await repository.deleteList('list-a');
+
+      final command = (await harness.readCommands()).single;
+      expect((command.kind, command.recordId), ('delete', 'list-a'));
+      expect(await readListRows(), isEmpty);
+      expect(await readItemRows(), isEmpty);
     });
 
     test('does nothing for a list that does not exist locally', () async {

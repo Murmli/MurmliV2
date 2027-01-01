@@ -18,6 +18,7 @@ import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
+import '../../../../helpers/account_statuses.dart';
 import '../../../../helpers/authentication.dart';
 import '../../../../helpers/fakes/purchases_gateway.dart';
 import '../../../../helpers/preferences.dart';
@@ -25,14 +26,6 @@ import '../../../../helpers/provider_container.dart';
 import '../../../features/credits/credits_test_setup.dart';
 import '../../sync/live/sync_scheduler_test_setup.dart' show settle;
 import '../../sync/sync_test_setup.dart';
-
-const creditsStatus = AccountStatus(
-  mayWrite: true,
-  mayShare: true,
-  mayTakeOverOwnership: true,
-  refundLocked: false,
-  reason: 'credits',
-);
 
 const _purchasesPath = '/v1/users/me/purchases';
 const _latency = Duration(milliseconds: 10);

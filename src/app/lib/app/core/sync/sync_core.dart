@@ -87,6 +87,14 @@ class SyncNotReadyException implements Exception {
       'SyncNotReadyException: no account or no completed first sync yet';
 }
 
+class AccountMayNotWriteException implements Exception {
+  const AccountMayNotWriteException();
+
+  @override
+  String toString() =>
+      'AccountMayNotWriteException: the account status forbids the change';
+}
+
 typedef _RequestInputs = ({
   SyncState state,
   List<SyncCommand> commands,
@@ -159,7 +167,8 @@ class SyncCore {
   /// are stored or none. [action] must not await work outside the database,
   /// which would block all database access meanwhile. Throws
   /// [SyncNotReadyException] before the first completed sync of the
-  /// signed-in account.
+  /// signed-in account and [AccountMayNotWriteException] once [action] queues
+  /// a command the account status forbids.
   ///
   /// With [hold], rounds leave the queued commands out until [hold] has
   /// passed, so [withdraw] can take them back before the server sees them.
@@ -180,11 +189,15 @@ class SyncCore {
                 ..where((scope) => scope.kind.equals(personalScopeKind))
                 ..limit(1))
               .getSingleOrNull();
+      final accountStatus = await (_database.select(
+        _database.accountStatuses,
+      )..limit(1)).getSingleOrNull();
       final transaction = _SyncWriteTransaction(
         local: _local,
         clock: _clock,
         state: state,
         personalScopeId: personalScope?.scopeId,
+        mayWrite: accountStatus?.mayWrite ?? true,
       );
       final result = await action(transaction);
       if (transaction.lastCommandTime != state.lastCommandTime) {
@@ -916,6 +929,7 @@ class _SyncWriteTransaction implements SyncWriteTransaction {
     required this._clock,
     required SyncState state,
     required this._personalScopeId,
+    required this.mayWrite,
   }) : _clockOffsetMilliseconds = state.clockOffsetMilliseconds,
        lastCommandTime = state.lastCommandTime;
 
@@ -923,6 +937,8 @@ class _SyncWriteTransaction implements SyncWriteTransaction {
   final Clock _clock;
   final int _clockOffsetMilliseconds;
   final String? _personalScopeId;
+  @override
+  final bool mayWrite;
   int? lastCommandTime;
   final queuedCommands = <String, SyncHeldRecord>{};
   final recordIdsExemptFromHold = <String>{};
@@ -1014,6 +1030,13 @@ class _SyncWriteTransaction implements SyncWriteTransaction {
     required String recordId,
     required Map<String, Object?>? fields,
   }) async {
+    final deletesRootRecord =
+        kind == SyncCommandKind.delete &&
+        dataType.rootScopeKind != null &&
+        recordId == scopeId;
+    if (!mayWrite && !deletesRootRecord) {
+      throw const AccountMayNotWriteException();
+    }
     _local.requireRegistered(dataType);
     final time = _nextCommandTime();
     await _local.applyCommand(

@@ -48,4 +48,16 @@ void main() {
       const ShoppingWriteResult.notOwned(),
     );
   });
+
+  test(
+    'a write the account status forbids returns accountMayNotWrite',
+    () async {
+      expect(
+        await guardShoppingWrite(
+          () async => throw const AccountMayNotWriteException(),
+        ),
+        const ShoppingWriteResult.accountMayNotWrite(),
+      );
+    },
+  );
 }

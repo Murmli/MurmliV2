@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../i18n/strings.g.dart';
 import 'app.dart';
+import 'core/account_status/account_rights_provider.dart';
 import 'core/authentication/signed_in_account_provider.dart';
 import 'core/crash_reporting/crash_reporting_provider.dart';
 import 'core/haptics/haptics_enabled_provider.dart';
@@ -25,6 +26,7 @@ Future<void> startApp(ProviderContainer container) async {
     ..read(syncCoreProvider)
     // Riverpod pauses a provider nobody listens to together with its own
     // listeners, so read alone would miss a deletion or a return to the app.
+    ..listen(accountRightsProvider, (_, _) {})
     ..listen(purchasesAccountProvider, (_, _) {})
     ..listen(purchaseReporterProvider, (_, _) {})
     ..listen(creditsRefreshAfterPurchaseProvider, (_, _) {})
