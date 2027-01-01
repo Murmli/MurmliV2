@@ -12,12 +12,13 @@ import {
 import {
 	answer,
 	click,
-	fill,
+	enter,
 	findButton,
 	findInputs,
 	loseAnswer,
 	readAlerts,
 	readDialog,
+	readEntry,
 	readHistory,
 	readText,
 	readTexts,
@@ -104,15 +105,6 @@ describe("AiModels", () => {
 
 	const expectChange = ({ actionKind }: AiActionModel = refining) =>
 		backend.expectOne({ method: "PUT", url: `${modelsUrl}/${actionKind}` });
-
-	async function enter(...values: string[]): Promise<void> {
-		findInputs().forEach((input, index) => {
-			fill(input, values[index]);
-		});
-		await settle();
-	}
-
-	const readEntries = () => findInputs().map((input) => input.value);
 
 	const readModels = () =>
 		Array.from(page.querySelectorAll("tr:has([scope=row])"), (row) =>
@@ -228,7 +220,7 @@ describe("AiModels", () => {
 
 		await click(`Ändern: ${title}`);
 
-		expect(readEntries()).toEqual(["example-model-new"]);
+		expect(readEntry()).toEqual(["example-model-new"]);
 		expect(readTexts("[role=status]")).toEqual([]);
 	});
 
@@ -236,7 +228,7 @@ describe("AiModels", () => {
 		await show([createAction(null)]);
 		await click(`Ändern: ${title}`);
 
-		expect(readEntries()).toEqual([""]);
+		expect(readEntry()).toEqual([""]);
 
 		await enter("example-model-new");
 		await click("Speichern");
@@ -257,7 +249,7 @@ describe("AiModels", () => {
 		await click("Abbrechen");
 
 		expect(readDialog()).toBeNull();
-		expect(readEntries()).toEqual(["example-model-new"]);
+		expect(readEntry()).toEqual(["example-model-new"]);
 		expect(readTexts("[role=status]")).toEqual([]);
 	});
 
@@ -368,7 +360,7 @@ describe("AiModels", () => {
 				`${message} Es wurde nichts gespeichert. Deine Eingabe ist noch da.`,
 			]);
 			expect(readModels()).toEqual([[title, "example-model", "Anthropic"]]);
-			expect(readEntries()).toEqual([" example-model-new "]);
+			expect(readEntry()).toEqual([" example-model-new "]);
 		},
 	);
 
@@ -379,7 +371,7 @@ describe("AiModels", () => {
 		expect(readAlerts()).toEqual([
 			"Der Server hat die Eingabe abgelehnt. Es wurde nichts gespeichert. Deine Eingabe ist noch da, bitte prüfe sie.",
 		]);
-		expect(readEntries()).toEqual([" example-model-new "]);
+		expect(readEntry()).toEqual([" example-model-new "]);
 	});
 
 	it("reloads after a conflict, keeps the entry and sends it with the current model once the person decides again", async () => {
@@ -391,7 +383,7 @@ describe("AiModels", () => {
 		expect(readModels()).toEqual([
 			[title, "example-model-foreign", "Anthropic"],
 		]);
-		expect(readEntries()).toEqual([" example-model-new "]);
+		expect(readEntry()).toEqual([" example-model-new "]);
 
 		await click("Speichern");
 
@@ -440,14 +432,14 @@ describe("AiModels", () => {
 		await loseAnswer(expectList());
 
 		expect(readAlerts()).toEqual([outdated, unclear]);
-		expect(readEntries()).toEqual([" example-model-new "]);
+		expect(readEntry()).toEqual([" example-model-new "]);
 
 		await click("Modelle neu laden");
 		await show([refiningAnew]);
 
 		expect(readAlerts()).toEqual([]);
 		expect(readModels()).toEqual([[title, "example-model-new", "Anthropic"]]);
-		expect(readEntries()).toEqual([" example-model-new "]);
+		expect(readEntry()).toEqual([" example-model-new "]);
 	});
 
 	it("says that nothing changed only after comparing it with the database", async () => {
@@ -467,7 +459,7 @@ describe("AiModels", () => {
 		await show([createAction(foreign)]);
 
 		expect(readAlerts()).toEqual([conflicted]);
-		expect(readEntries()).toEqual([" example-model "]);
+		expect(readEntry()).toEqual([" example-model "]);
 	});
 
 	it("says that it cannot compare the entry when the models cannot be loaded, until they are", async () => {
@@ -516,7 +508,7 @@ describe("AiModels", () => {
 		await answer(expectChange(), refiningAnew);
 		await show([refiningAnew, { ...other, model: foreign }]);
 
-		expect(readEntries()).toEqual(["example-model-other"]);
+		expect(readEntry()).toEqual(["example-model-other"]);
 
 		await click("Speichern");
 
