@@ -27,6 +27,7 @@ void main() {
     WidgetTester tester,
     CreditsState state, {
     CreditHistoryState history = emptyHistory,
+    bool isRefundLocked = false,
   }) async {
     tester.view
       ..physicalSize = const Size(390, 2000)
@@ -39,6 +40,7 @@ void main() {
         state: state,
         fetchedAtLabel: 'gestern, 14:03',
         history: history,
+        isRefundLocked: isRefundLocked,
         onBack: () {},
         onRefresh: () async {},
         onLoadOlderBookings: () {},
@@ -154,6 +156,46 @@ void main() {
       );
       expect(find.text(texts.sharedLists.hint), findsOneWidget);
     }
+  });
+
+  testWidgets('a lock after a refund says so at any balance, in place of the '
+      'reason for unprocessed entries', (tester) async {
+    for (final balance in [0, 12]) {
+      await pump(tester, available(balance: balance), isRefundLocked: true);
+      expect(find.text(texts.refundLocked.title), findsOneWidget);
+      expect(find.text(texts.refundLocked.hint), findsOneWidget);
+      expect(find.text(texts.notCovered.title), findsNothing);
+    }
+
+    await pump(tester, available(balance: 0));
+    expect(find.text(texts.refundLocked.title), findsNothing);
+    expect(find.text(texts.refundLocked.history), findsNothing);
+  });
+
+  testWidgets('a locked account still sees its bookings, below the note on the '
+      'lock', (tester) async {
+    await pump(
+      tester,
+      available(),
+      isRefundLocked: true,
+      history: CreditHistoryLoaded(
+        olderBookings: OlderCreditBookings.none,
+        bookings: [
+          CreditBooking(
+            kind: CreditBookingKind.correction,
+            cause: null,
+            actionKind: null,
+            amount: 7,
+            bookedAt: endsAt,
+          ),
+        ],
+      ),
+    );
+
+    expect(
+      tester.getBottomLeft(find.text(texts.refundLocked.history)).dy,
+      lessThan(tester.getTopLeft(find.text('+7')).dy),
+    );
   });
 
   testWidgets('credits that expire show with their date, at a balance of 0 '
