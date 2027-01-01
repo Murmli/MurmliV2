@@ -97,6 +97,14 @@ void main() {
         .into(database.accountSettingsReconciliations)
         .insert(const AccountSettingsReconciliationsCompanion(id: Value(1)));
     await database
+        .into(database.accountSettingsOverrides)
+        .insert(
+          const AccountSettingsOverridesCompanion(
+            id: Value(1),
+            sendErrorReports: Value(false),
+          ),
+        );
+    await database
         .into(database.syncMembers)
         .insert(
           SyncMembersCompanion.insert(

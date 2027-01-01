@@ -198,6 +198,7 @@ class SyncCore {
         state: state,
         personalScopeId: personalScope?.scopeId,
         mayWrite: accountStatus?.mayWrite ?? true,
+        isAccountStatusKnown: accountStatus != null,
       );
       final result = await action(transaction);
       if (transaction.lastCommandTime != state.lastCommandTime) {
@@ -930,6 +931,7 @@ class _SyncWriteTransaction implements SyncWriteTransaction {
     required SyncState state,
     required this._personalScopeId,
     required this.mayWrite,
+    required this.isAccountStatusKnown,
   }) : _clockOffsetMilliseconds = state.clockOffsetMilliseconds,
        lastCommandTime = state.lastCommandTime;
 
@@ -939,6 +941,8 @@ class _SyncWriteTransaction implements SyncWriteTransaction {
   final String? _personalScopeId;
   @override
   final bool mayWrite;
+  @override
+  final bool isAccountStatusKnown;
   int? lastCommandTime;
   final queuedCommands = <String, SyncHeldRecord>{};
   final recordIdsExemptFromHold = <String>{};

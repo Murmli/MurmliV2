@@ -151,6 +151,7 @@ void main() {
     final started = startApp(container);
     await settleJoining(tester);
     await started;
+    await settleJoining(tester);
 
     expect(
       container.read(purchaseReporterProvider),

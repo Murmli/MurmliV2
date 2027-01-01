@@ -33,7 +33,7 @@ Future<void> startApp(ProviderContainer container) async {
     ..read(syncSchedulerProvider)
     ..read(creditsRefreshAfterRefinementProvider)
     ..read(liveConnectionProvider)
-    ..read(accountSettingsSyncProvider)
+    ..listen(accountSettingsSyncProvider, (_, _) {})
     ..read(incomingInvitationLinksProvider);
   await container.read(selectedAppLanguageProvider).apply();
 

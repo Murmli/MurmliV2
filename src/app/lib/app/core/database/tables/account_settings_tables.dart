@@ -24,3 +24,18 @@ class AccountSettingsReconciliations extends Table {
   @override
   List<String> get customConstraints => ['CHECK (id = 1)'];
 }
+
+/// What was chosen on this device but is not in the account, one row that
+/// never leaves the device. `null` means that the device follows the account.
+@DataClassName('AccountSettingsOverrideRow')
+class AccountSettingsOverrides extends Table {
+  IntColumn get id => integer()();
+  TextColumn get language => text().nullable()();
+  BoolColumn get sendErrorReports => boolean().nullable()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+
+  @override
+  List<String> get customConstraints => ['CHECK (id = 1)'];
+}

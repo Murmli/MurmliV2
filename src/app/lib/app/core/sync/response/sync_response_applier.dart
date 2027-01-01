@@ -262,8 +262,14 @@ class SyncResponseApplier {
         case SyncResultStatus.applied || SyncResultStatus.ignored:
           removedCommand |= await local.deleteCommand(command.id);
         case SyncResultStatus.rejected:
-          if (await local.deleteCommand(command.id)) {
-            removedCommand = true;
+          if (await local.commandWithId(command.id) == null) {
+            continue;
+          }
+          final rejectionReason = reason ?? SyncRejectionReason.invalid;
+          final takenOver = await _takeOverRejection(command, rejectionReason);
+          await local.deleteCommand(command.id);
+          removedCommand = true;
+          if (!takenOver) {
             await local.addNotice(
               SyncNoticeKind.rejectedCommand,
               scopeId: command.scopeId,
@@ -271,7 +277,7 @@ class SyncResponseApplier {
               dataType: command.dataType,
               recordId: command.recordId,
               commandKind: command.kind,
-              reason: (reason ?? SyncRejectionReason.invalid).name,
+              reason: rejectionReason.name,
             );
           }
         case SyncResultStatus.failed:
@@ -285,6 +291,18 @@ class SyncResponseApplier {
     }
     return (removedCommand: removedCommand, parkedCommand: parkedCommand);
   }
+
+  Future<bool> _takeOverRejection(
+    SyncCommand command,
+    SyncRejectionReason reason,
+  ) async => switch (local.dataTypeNamed(command.dataType)) {
+    final SyncRejectionHandler handler => handler.takeOverRejection(
+      _database,
+      fields: await local.fieldsNotSetLater(command),
+      reason: reason,
+    ),
+    _ => false,
+  };
 
   Future<bool> _parkAfterRepeatedFailure(
     String commandId,

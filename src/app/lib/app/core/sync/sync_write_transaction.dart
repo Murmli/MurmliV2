@@ -18,6 +18,8 @@ abstract interface class SyncWriteTransaction {
   /// Whether the account may write, also `true` while its status is unknown.
   bool get mayWrite;
 
+  bool get isAccountStatusKnown;
+
   Future<String> create({
     required SyncDataType dataType,
     required String scopeId,

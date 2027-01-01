@@ -13,10 +13,12 @@ import 'app_language_provider.dart';
 part 'account_settings_sync_provider.g.dart';
 
 /// Keeps the language and the error reports of the device in line with the
-/// settings of the account. The preferences of the device stay the source the
-/// app reads; this is the only caller of [SelectedAppLanguage.select] and
-/// [CrashReporting.setEnabled], and it runs every change one after the other,
-/// so a stale change of the account cannot undo a newer one of the user.
+/// settings of the account, except for what was chosen only for this device
+/// while the account may not write. The preferences of the device stay the
+/// source the app reads; this is the only caller of
+/// [SelectedAppLanguage.select] and [CrashReporting.setEnabled], and it runs
+/// every change one after the other, so a stale change of the account cannot
+/// undo a newer one of the user.
 @Riverpod(keepAlive: true)
 class AccountSettingsSync extends _$AccountSettingsSync {
   final _operations = SerialQueue();
@@ -37,7 +39,8 @@ class AccountSettingsSync extends _$AccountSettingsSync {
   }
 
   /// Changes the language of the device and, once the first sync of the
-  /// signed-in account has completed, of the account.
+  /// signed-in account has completed, of the account. While the account may
+  /// not write, only the device changes until it may again.
   Future<void> setLanguage(AppLanguage language) => _operations.add(() async {
     await _writeToAccountIfReady(
       (repository) => repository.setLanguage(language),
@@ -46,7 +49,8 @@ class AccountSettingsSync extends _$AccountSettingsSync {
   });
 
   /// Changes the error reports of the device and, once the first sync of the
-  /// signed-in account has completed, of the account.
+  /// signed-in account has completed, of the account. While the account may
+  /// not write, only the device changes until it may again.
   Future<void> setSendErrorReports(bool sendErrorReports) =>
       _operations.add(() async {
         await _writeToAccountIfReady(
@@ -86,7 +90,7 @@ class AccountSettingsSync extends _$AccountSettingsSync {
   }
 
   Future<void> _refresh() async {
-    final SyncedAccountSettings? settings;
+    final EffectiveAccountSettings settings;
     try {
       settings = await ref
           .read(accountSettingsRepositoryProvider)
@@ -97,9 +101,6 @@ class AccountSettingsSync extends _$AccountSettingsSync {
                 .storedChoice,
           );
     } on SyncNotReadyException {
-      return;
-    }
-    if (settings == null) {
       return;
     }
     final language = switch (settings.language) {
