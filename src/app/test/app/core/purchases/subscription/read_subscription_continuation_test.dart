@@ -108,6 +108,24 @@ void main() {
     });
   }
 
+  test('after five seconds without a subscription in the last data it is '
+      'unknown', () {
+    fakeAsync((async) {
+      final start = startSignedIn(
+        subscription: CustomerSubscription(requestedAt: setup.now),
+      );
+      async.elapse(const Duration(seconds: 1));
+      settle(async, start);
+      setup.gateway.pendingFreshRead = Completer();
+      SubscriptionContinuation? continuation;
+      unawaited(read().then((result) => continuation = result));
+
+      async.elapse(const Duration(seconds: 5));
+
+      expect(continuation, const UnknownContinuation());
+    });
+  });
+
   test('a build without a key for the SDK leaves the subscription unknown and '
       'logs only the type of the error', () async {
     setup.answer = (_) async => ResponseBody.fromString('', 503);
