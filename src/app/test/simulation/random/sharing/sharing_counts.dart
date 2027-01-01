@@ -18,7 +18,9 @@ enum SharingDecision {
   ownershipOfferNotFound('ownership-offer-not-found'),
   invitationLimitReached('invitation-limit-reached'),
   invitationNotFound('invitation-not-found'),
-  invitationExpired('invitation-expired');
+  invitationExpired('invitation-expired'),
+  accountMayNotShare('account-may-not-share'),
+  accountMayNotTakeOverOwnership('account-may-not-take-over-ownership');
 
   const SharingDecision([this.rejection]);
 

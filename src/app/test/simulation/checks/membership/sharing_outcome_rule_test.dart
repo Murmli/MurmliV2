@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../environment/network_fault.dart';
 import '../../environment/sharing/sharing_gate.dart';
+import '../../recording/account_access/account_access_history.dart';
 import '../../recording/membership/membership_operation.dart';
 import '../recorded_exchanges.dart';
 import 'expected_membership.dart';
@@ -25,6 +26,9 @@ const _Decision _invitationCreated = (
 _Decision _rejected(String rejection, {MembershipOperationKind? kind}) =>
     (kind: kind, rejection: rejection, isReceived: true);
 
+const _mayNotShare = 'account-may-not-share';
+const _mayNotTakeOver = 'account-may-not-take-over-ownership';
+
 void _recordRound(ExchangeRecorder recorder) => recorder.record();
 
 void main() {
@@ -44,8 +48,15 @@ void main() {
     String? rememberedInvitationId,
     Set<String> openInvitationIds = const {},
     bool hasFailedToRead = false,
+    AccountAccess? rightsBefore,
+    AccountAccess? rightsAfter,
+    List<AccountAccess> firstAnswers = const [],
   }) {
-    final recorder = ExchangeRecorder()..record();
+    final recorder = ExchangeRecorder()..record(scopes: [personalBlock()]);
+    final begin = recorder.book.takeTick();
+    for (final access in firstAnswers) {
+      recorder.record(scopes: [personalBlock(access: access)]);
+    }
     for (final decision in decisions) {
       recorder.recordOperation(
         decision.kind ?? kind,
@@ -70,6 +81,9 @@ void main() {
         roundFault: roundFault,
         repeatsAfterFailure: repeatsAfterFailure,
         isOffline: isOffline,
+        begin: begin,
+        rightsBefore: rightsBefore,
+        rightsAfter: rightsAfter,
       ),
       view: (
         access: access,
@@ -455,5 +469,208 @@ void main() {
       checkReading(SharingOutcome.failed, ScopeAccess.owner),
       isReportedAs(SharingOutcome.failed),
     );
+  });
+
+  group('a missing right', () {
+    const invite = MembershipOperationKind.createInvitation;
+    const revoke = MembershipOperationKind.revokeInvitation;
+    const accept = MembershipOperationKind.acceptOwnershipOffer;
+
+    test('to take over needs the rejection of the server', () {
+      List<String> checkAccepting(List<_Decision> decisions) => check(
+        SharingOutcome.rightMissing,
+        kind: accept,
+        decisions: decisions,
+        rightsBefore: withoutTakingOver,
+        rightsAfter: withoutTakingOver,
+      );
+
+      expect(checkAccepting([_rejected(_mayNotTakeOver)]), isEmpty);
+      for (final decisions in [
+        <_Decision>[],
+        [_applied],
+        [_rejected('ownership-offer-not-found')],
+        [_rejected(_mayNotShare)],
+        [(kind: null, rejection: _mayNotTakeOver, isReceived: false)],
+      ]) {
+        expect(
+          checkAccepting(decisions),
+          isReportedAs(SharingOutcome.rightMissing),
+        );
+      }
+    });
+
+    test('to share needs a device that knew or learned of it', () {
+      for (final decisions in [
+        <_Decision>[],
+        [_rejected(_mayNotShare)],
+      ]) {
+        List<String> checkInviting({
+          AccountAccess? before = fullAccountAccess,
+          AccountAccess? after = fullAccountAccess,
+        }) => check(
+          SharingOutcome.rightMissing,
+          kind: invite,
+          decisions: decisions,
+          rightsBefore: before,
+          rightsAfter: after,
+          firstAnswers: [fullAccountAccess],
+        );
+
+        expect(checkInviting(after: withoutSharing), isEmpty);
+        expect(checkInviting(before: withoutSharing), isEmpty);
+        for (final (before, after) in [
+          (fullAccountAccess, fullAccountAccess),
+          (null, null),
+          (withoutTakingOver, withoutWriting),
+        ]) {
+          expect(
+            checkInviting(before: before, after: after),
+            isReportedAs(SharingOutcome.rightMissing),
+          );
+        }
+      }
+    });
+
+    test('to share hides whatever became of an earlier request', () {
+      for (final decision in [_applied, _lost]) {
+        expect(
+          check(
+            SharingOutcome.rightMissing,
+            kind: invite,
+            decisions: [decision],
+            rightsAfter: withoutSharing,
+          ),
+          isEmpty,
+        );
+      }
+    });
+
+    test('to share never hides an invitation once the right is back', () {
+      expect(
+        check(
+          SharingOutcome.rightMissing,
+          kind: invite,
+          decisions: [_applied],
+          rightsBefore: withoutSharing,
+          rightsAfter: fullAccountAccess,
+          firstAnswers: [fullAccountAccess],
+        ),
+        isReportedAs(SharingOutcome.rightMissing),
+      );
+    });
+
+    test('to share never hides that the list belongs to someone else', () {
+      expect(
+        check(
+          SharingOutcome.rightMissing,
+          kind: invite,
+          decisions: [_rejected('not-scope-owner')],
+          rightsAfter: withoutSharing,
+        ),
+        isReportedAs(SharingOutcome.rightMissing),
+      );
+    });
+
+    test('is no outcome of an operation that needs none', () {
+      for (final kind in [revoke, MembershipOperationKind.leave]) {
+        expect(
+          check(
+            SharingOutcome.rightMissing,
+            kind: kind,
+            rightsBefore: withoutSharing,
+            rightsAfter: withoutSharing,
+          ),
+          isReportedAs(SharingOutcome.rightMissing),
+        );
+      }
+    });
+
+    test('the device does not know of needs the matching rejection', () {
+      for (final (kind, decision, otherReason) in [
+        (invite, _rejected(_mayNotShare), _mayNotTakeOver),
+        (revoke, _rejected(_mayNotShare, kind: invite), _mayNotTakeOver),
+        (accept, _rejected(_mayNotTakeOver), _mayNotShare),
+      ]) {
+        List<String> checkUnknown(List<_Decision> decisions) =>
+            check(SharingOutcome.lossUnknown, kind: kind, decisions: decisions);
+
+        expect(checkUnknown([decision]), isEmpty);
+        for (final decisions in [
+          <_Decision>[],
+          [_applied],
+          [_rejected(otherReason)],
+          [(kind: null, rejection: decision.rejection, isReceived: false)],
+        ]) {
+          expect(
+            checkUnknown(decisions),
+            isReportedAs(SharingOutcome.lossUnknown),
+          );
+        }
+      }
+    });
+
+    test('a device knows keeps it from creating an invitation', () {
+      List<String> checkCreating({
+        MembershipOperationKind kind = invite,
+        SharingOutcome outcome = SharingOutcome.rightMissing,
+        AccountAccess? before = withoutSharing,
+        List<AccountAccess> firstAnswers = const [],
+        List<_Decision> decisions = const [
+          (kind: invite, rejection: _mayNotShare, isReceived: true),
+        ],
+      }) => check(
+        outcome,
+        kind: kind,
+        decisions: decisions,
+        rightsBefore: before,
+        rightsAfter: withoutSharing,
+        firstAnswers: firstAnswers,
+      );
+      final isReported = contains(contains('although the device knew'));
+
+      expect(checkCreating(), isReported);
+      expect(checkCreating(firstAnswers: [withoutSharing]), isReported);
+      expect(
+        checkCreating(
+          kind: revoke,
+          outcome: SharingOutcome.done,
+          decisions: [
+            _rejected(_mayNotShare, kind: invite),
+            _applied,
+          ],
+        ),
+        isReported,
+      );
+      expect(
+        checkCreating(firstAnswers: [fullAccountAccess, withoutSharing]),
+        isEmpty,
+      );
+      expect(checkCreating(before: null), isEmpty);
+      expect(checkCreating(before: withoutWriting), isEmpty);
+      expect(
+        checkCreating(
+          kind: revoke,
+          outcome: SharingOutcome.done,
+          decisions: [_applied],
+        ),
+        isEmpty,
+      );
+    });
+
+    test('that only returns after the request does not excuse it', () {
+      expect(
+        check(
+          SharingOutcome.lossUnknown,
+          kind: invite,
+          decisions: [_rejected(_mayNotShare)],
+          rightsBefore: withoutSharing,
+          rightsAfter: fullAccountAccess,
+          recordRounds: (recorder) =>
+              recorder.record(scopes: [personalBlock()]),
+        ),
+        contains(contains('although the device knew')),
+      );
+    });
   });
 }

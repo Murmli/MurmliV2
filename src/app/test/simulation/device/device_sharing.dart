@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:app/app/core/account_profile/display_name_change_result.dart';
 import 'package:app/app/core/account_profile/known_account_profile_provider.dart';
+import 'package:app/app/core/account_status/await_stored_account_status.dart';
+import 'package:app/app/core/account_status/synced_account_status_provider.dart';
 import 'package:app/app/core/flavor/app_endpoints_provider.dart';
 import 'package:app/app/core/identifiers/new_uuid.dart';
 import 'package:app/app/features/shopping_list/models/sharing/invite/invite_failure.dart';
@@ -21,14 +23,16 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:hooks_riverpod/misc.dart' show ProviderListenable;
 
 import '../environment/sharing/sharing_gate.dart';
+import '../recording/account_access/account_access_history.dart';
 import 'simulated_device.dart';
 
 /// Without a [failure] the operation succeeded. The [fault] is the one that
 /// took effect. The same holds for the other outcomes.
 ///
 /// The [invitationId] is the invitation the app shows at the end, which also
-/// exists next to a failure to list it. The [rememberedId] is the one the
-/// device remembered before.
+/// exists next to a failure to list it. Without either the app shows only the
+/// open invitations, as it does for an account that may not share. The
+/// [rememberedId] is the one the device remembered before.
 typedef InviteOutcome = ({
   String? invitationId,
   String? rememberedId,
@@ -55,8 +59,12 @@ typedef JoinOutcome = ({
 });
 
 /// The [failure] is a [MembershipChangeFailureReason], after which the app asks
-/// again, or a [MembershipChangeEnd], after which it does not.
+/// again, or a [MembershipChangeEnd] or [MembershipRestriction], after which it
+/// does not.
 typedef MembershipOutcome = ({Enum? failure, SharingFault? fault});
+
+/// Stands for [MembershipChangeRestricted], which names no reason.
+enum MembershipRestriction { rightMissing }
 
 /// Shares lists through the providers behind the sheets and dialogs of the app.
 /// An operation leaves the device at rest. Its fault meets the first request
@@ -85,6 +93,21 @@ class DeviceSharing {
     await _device.settle();
   }
 
+  /// What the database says the account may do, null while that is unknown.
+  /// Waits until the providers of the app, which can lag behind, hold the same.
+  Future<AccountAccess?> readKnownRights() =>
+      _device.perform((container) async {
+        await awaitStoredAccountStatus(container);
+        final status = await readStoredAccountStatus(container);
+        return status == null
+            ? null
+            : (
+                mayWrite: status.mayWrite,
+                mayShare: status.mayShare,
+                mayTakeOverOwnership: status.mayTakeOverOwnership,
+              );
+      });
+
   Future<List<ShoppingListMember>> readMembers(String listId) =>
       _device.perform(
         (container) => container
@@ -111,15 +134,10 @@ class DeviceSharing {
             return states.until(_isPrepared);
           }),
     );
-    final invitationId = state.asOpened.shownInvitationId;
-    final failure = _failureOf(state);
-    if (invitationId == null && failure == null) {
-      fail('${_device.name}: the server does not list the new invitation');
-    }
     return (
-      invitationId: invitationId,
+      invitationId: state.asOpened.shownInvitationId,
       rememberedId: rememberedId,
-      failure: failure,
+      failure: _failureOf(state),
       fault: effective,
     );
   }
@@ -260,6 +278,7 @@ class DeviceSharing {
       failure: switch (state) {
         MembershipChangeAsking(:final failure) => failure,
         MembershipChangeEnded(:final end) => end,
+        MembershipChangeRestricted() => MembershipRestriction.rightMissing,
         _ => null,
       },
       fault: effective,

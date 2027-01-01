@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 
 import 'package:app/app/core/api/api_client_provider.dart';
 import 'package:app/app/core/api/requests/send_api_request.dart';
@@ -12,9 +14,24 @@ import 'package:app/app/features/shopping_list/providers/lists/shopping_list_act
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
+import '../../helpers/authentication.dart';
+import '../checks/membership/expected_membership.dart';
+import '../checks/membership/sharing_attempt.dart';
+import '../checks/membership/sharing_outcome_rule.dart';
+import '../checks/membership/sharing_request_rule.dart';
+import '../checks/recorded_exchanges.dart';
 import '../environment/loopback_guard.dart';
+import '../environment/network_fault.dart';
 import '../environment/sharing/sharing_gate.dart';
 import '../environment/sharing/sharing_server.dart';
+import '../environment/simulation_bootstrap.dart';
+import '../environment/simulation_environment.dart';
+import '../random/device_actions.dart';
+import '../random/sharing/local_list.dart';
+import '../random/sharing/random_sharing.dart';
+import '../random/sharing/sharing_actions.dart';
+import '../random/sharing/sharing_counts.dart';
+import '../recording/account_access/account_access_history.dart';
 import '../recording/membership/membership_operation.dart';
 import '../simulated_device_setup.dart';
 import 'simulated_device.dart';
@@ -294,4 +311,414 @@ void main() {
 
     expect(atDisposal, SyncActivity.stopped);
   });
+
+  group('an account without a right', () {
+    const invite = MembershipOperationKind.createInvitation;
+    const revoke = MembershipOperationKind.revokeInvitation;
+    const accept = MembershipOperationKind.acceptOwnershipOffer;
+
+    late _AccessServer server;
+    late SimulatedDevice device;
+    late DeviceActions actions;
+    late SharingActions sharing;
+
+    Future<void> boot({bool isOwner = true, bool hasList = true}) async {
+      final controlUrl = addressOf(
+        await serveOnLoopback(
+          (_, _) => jsonEncode({
+            'serverTime': simulationStart.millisecondsSinceEpoch,
+          }),
+        ),
+      );
+      final simulation = await SimulationBootstrap.start(
+        SimulationEnvironment(apiUrls: [unusedAddress], controlUrl: controlUrl),
+        apiUrls: [unusedAddress],
+      );
+      server = _AccessServer(isOwner: isOwner, hasList: hasList);
+      device = await bootDevice(
+        guard: simulation.guard,
+        apiUrls: [addressOf(await server.serve())],
+      );
+      await device.signIn(signInEmail);
+      await device.synchronize();
+      if (!hasList) {
+        await device.createList('Markt');
+      }
+      actions = DeviceActions(simulation);
+      await actions.registerFirstList(device);
+      sharing = SharingActions(
+        actions: actions,
+        book: device.book,
+        protocol: [],
+        counts: SharingCounts(),
+      );
+    }
+
+    /// Fails unless the checks of the runs accept it.
+    Future<SharingAttempt> take(
+      MembershipOperationKind kind, {
+      SharingFault? requestFault,
+      NetworkFault? roundFault,
+      bool repeatsAfterFailure = false,
+    }) async {
+      final hasInvitation = server.invitationIds.isNotEmpty;
+      final possible = possibleSharingKinds(
+        lists: await readLocalLists(device.database, listIds: actions.listIds),
+        hasInvitation: hasInvitation,
+        hasInvitationToOwnList: hasInvitation,
+        isOffline: false,
+        displayNameChangeCount: 0,
+      );
+      RandomSharing drawnWith({required int fault}) => (
+        occurrence: 0,
+        kind: Iterable<int>.generate(100).firstWhere(
+          (value) => pickSharingKind(value, possible: possible) == kind,
+        ),
+        target: 0,
+        choice: 0,
+        fault: fault,
+        repetition: repeatsAfterFailure ? 1 : 0,
+      );
+      final drawn = drawnWith(
+        fault: Iterable<int>.generate(100).firstWhere((fault) {
+          final picked = pickSharingFault(drawnWith(fault: fault));
+          return picked.request == requestFault &&
+              picked.round?.fault == roundFault;
+        }),
+      );
+      final attempt = (await sharing.take(device, drawn, origin: 'step 1'))!;
+      final lists = await device.database
+          .select(device.database.shoppingLists)
+          .get();
+      expect(attempt.kind, kind);
+      expect([
+        ...checkSharingRequests(attempt),
+        ...checkSharingOutcome(
+          attempt,
+          view: (
+            access: !server.hasList
+                ? ScopeAccess.missingScope
+                : server.isOwner
+                ? ScopeAccess.owner
+                : ScopeAccess.member,
+            joinRejection: null,
+            isInvitationOpen: server.invitationIds.contains,
+          ),
+          isListShown: lists.isNotEmpty,
+          exchanges: device.book.exchanges,
+        ),
+      ], isEmpty);
+      return attempt;
+    }
+
+    Future<void> lose(AccountAccess access) async {
+      server.access = access;
+      await device.synchronize();
+    }
+
+    List<String?> rejectionsOf(SharingAttempt attempt) => [
+      for (final operation in attempt.operations) operation.rejection,
+    ];
+
+    test('invites nobody once the device knows', () async {
+      await boot();
+      await lose(withoutSharing);
+
+      final attempt = await take(invite);
+
+      expect(attempt.outcome, SharingOutcome.rightMissing);
+      expect(attempt.operations, isEmpty);
+      expect(attempt.rightsBefore, withoutSharing);
+    });
+
+    test('is refused an invitation before the device knows', () async {
+      await boot();
+      server.access = withoutSharing;
+
+      final attempt = await take(invite);
+
+      expect(attempt.outcome, SharingOutcome.rightMissing);
+      expect(rejectionsOf(attempt), ['account-may-not-share']);
+      expect(attempt.rightsBefore, fullAccountAccess);
+      expect(attempt.rightsAfter, withoutSharing);
+    });
+
+    test('gets its right to share back after the refusal', () async {
+      await boot();
+      server
+        ..access = withoutSharing
+        ..onDecision = () => server.access = fullAccountAccess;
+
+      final attempt = await take(invite);
+
+      expect(attempt.outcome, SharingOutcome.lossUnknown);
+      expect(rejectionsOf(attempt), ['account-may-not-share']);
+    });
+
+    test('does not learn why its invitation was refused', () async {
+      await boot();
+      server.access = withoutSharing;
+
+      final attempt = await take(invite, roundFault: NetworkFault.requestLost);
+
+      expect(attempt.outcome, SharingOutcome.lossUnknown);
+      expect(attempt.rightsAfter, fullAccountAccess);
+    });
+
+    test('invites again once the first round returns the right', () async {
+      await boot();
+      await lose(withoutSharing);
+      await device.renameList(_AccessServer.listId, 'Markt');
+      server.access = fullAccountAccess;
+
+      final attempt = await take(invite);
+
+      expect(attempt.outcome, SharingOutcome.done);
+      expect(rejectionsOf(attempt), [null]);
+      expect(attempt.rightsBefore, withoutSharing);
+    });
+
+    test('invites nobody once the first round takes the right', () async {
+      await boot();
+      await device.renameList(_AccessServer.listId, 'Markt');
+      server.access = withoutSharing;
+
+      final attempt = await take(invite);
+
+      expect(attempt.outcome, SharingOutcome.rightMissing);
+      expect(attempt.operations, isEmpty);
+      expect(attempt.rightsBefore, fullAccountAccess);
+    });
+
+    for (final isKnown in [true, false]) {
+      test('revokes an invitation, known: $isKnown', () async {
+        await boot();
+        await take(invite);
+        await device.restart();
+        server.access = withoutSharing;
+        if (isKnown) {
+          await device.synchronize();
+        }
+
+        final attempt = await take(revoke);
+
+        expect(attempt.outcome, SharingOutcome.done);
+        expect(rejectionsOf(attempt), [
+          if (!isKnown) 'account-may-not-share',
+          null,
+        ]);
+        expect(server.invitationIds, isEmpty);
+      });
+    }
+
+    test('gets its right to share back before it could revoke', () async {
+      await boot();
+      await take(invite);
+      await device.restart();
+      server
+        ..access = withoutSharing
+        ..onDecision = () => server.access = fullAccountAccess;
+
+      final attempt = await take(revoke);
+
+      expect(attempt.outcome, SharingOutcome.lossUnknown);
+      expect(rejectionsOf(attempt), ['account-may-not-share']);
+    });
+
+    for (final isKnown in [true, false]) {
+      test('is refused the ownership, known: $isKnown', () async {
+        await boot(isOwner: false);
+        server.access = withoutTakingOver;
+        if (isKnown) {
+          await device.synchronize();
+        }
+
+        final attempt = await take(accept);
+
+        expect(attempt.outcome, SharingOutcome.rightMissing);
+        expect(rejectionsOf(attempt), ['account-may-not-take-over-ownership']);
+      });
+    }
+
+    test('gets its right to the ownership back after the refusal', () async {
+      await boot(isOwner: false);
+      server
+        ..access = withoutTakingOver
+        ..onDecision = () => server.access = fullAccountAccess;
+
+      final attempt = await take(accept);
+
+      expect(attempt.outcome, SharingOutcome.lossUnknown);
+      expect(rejectionsOf(attempt), ['account-may-not-take-over-ownership']);
+    });
+
+    test('gets the first decision again for a repeated request', () async {
+      await boot(isOwner: false);
+      server
+        ..access = withoutTakingOver
+        ..onDecision = () => server.access = fullAccountAccess;
+
+      final attempt = await take(
+        accept,
+        requestFault: SharingFault.answerLost,
+        repeatsAfterFailure: true,
+      );
+
+      expect(attempt.outcome, SharingOutcome.lossUnknown);
+      expect(rejectionsOf(attempt), [
+        'account-may-not-take-over-ownership',
+        'account-may-not-take-over-ownership',
+      ]);
+    });
+
+    test('loses its new list while it invites to it', () async {
+      for (final (access, rejections) in [
+        (withoutWriting, ['scope-not-found', 'scope-not-found']),
+        (
+          (mayWrite: false, mayShare: false, mayTakeOverOwnership: false),
+          <String>[],
+        ),
+      ]) {
+        await boot(hasList: false);
+        server.access = access;
+
+        final attempt = await take(invite);
+
+        expect(attempt.outcome, SharingOutcome.failed);
+        expect(rejectionsOf(attempt), rejections);
+        expect(
+          await readLocalLists(device.database, listIds: actions.listIds),
+          isEmpty,
+        );
+      }
+    });
+  });
+}
+
+/// Answers one device that has the list [listId] and decides by [access].
+class _AccessServer {
+  _AccessServer({required this.isOwner, required this.hasList});
+
+  static const listId = 'list';
+
+  /// Otherwise the device is offered the list.
+  final bool isOwner;
+  final bool hasList;
+  var access = fullAccountAccess;
+  final invitationIds = <String>[];
+
+  /// By the id of the operation.
+  final _decisions = <String, ServedAnswer>{};
+
+  /// Runs after every new decision about sharing.
+  void Function()? onDecision;
+
+  Future<HttpServer> serve() => serveOnLoopback((path, body) {
+    if (path != '/v1/sync') {
+      return jsonEncode({
+        'id': accountId,
+        'displayName': 'Murmli',
+        'displayNameConfirmed': true,
+      });
+    }
+    return _answerSync(jsonDecode(body) as Json);
+  }, answerSharing: (request, _) => _answerSharing(request));
+
+  String _answerSync(Json request) {
+    final commands = (request['commands']! as List<Object?>).cast<Json>();
+    final results = [
+      for (final command in commands)
+        access.mayWrite
+            ? resultOf(command, 'applied')
+            : resultOf(command, 'rejected', reason: 'accountMayNotWrite'),
+    ];
+    return jsonEncode({
+      ...jsonDecode(syncResponseWith(results)) as Json,
+      'scopes': [
+        personalBlock(access: access),
+        if (hasList)
+          listBlock(
+            listId,
+            records: [listRecord(listId)],
+            fullState: true,
+            members: [
+              memberEntry(
+                'own',
+                name: 'Murmli',
+                role: isOwner ? 'owner' : 'member',
+                isOwn: true,
+                ownershipOffered: !isOwner,
+              ),
+              if (!isOwner) memberEntry('anna', name: 'Anna', role: 'owner'),
+            ],
+          ),
+      ],
+    });
+  }
+
+  ServedAnswer? _answerSharing(HttpRequest request) {
+    if (request.uri.pathSegments case ['v1', 'scopes', _, ...final action]) {
+      if (!hasList) {
+        return problemOf('scope-not-found', statusCode: HttpStatus.notFound);
+      }
+      if (request.method == 'GET') {
+        return _listInvitations();
+      }
+      final operationId = request.headers.value('Murmli-Operation-Id');
+      if (_decisions[operationId] case final decision?) {
+        return decision;
+      }
+      final decision = _decide(action);
+      if (operationId != null) {
+        _decisions[operationId] = decision;
+      }
+      onDecision?.call();
+      return decision;
+    }
+    return null;
+  }
+
+  ServedAnswer _listInvitations() => (
+    statusCode: HttpStatus.ok,
+    body: jsonEncode({
+      'invitations': [
+        for (final id in invitationIds)
+          {'invitationId': id, 'expiresAt': _expiresAt},
+      ],
+      'serverTime': simulationStart.millisecondsSinceEpoch,
+    }),
+  );
+
+  ServedAnswer _decide(List<String> action) {
+    switch (action) {
+      case ['invitations'] when !access.mayShare:
+        return problemOf(
+          'account-may-not-share',
+          statusCode: HttpStatus.forbidden,
+        );
+      case ['invitations']:
+        invitationIds.add('invitation-${invitationIds.length + 1}');
+        return (
+          statusCode: HttpStatus.ok,
+          body: jsonEncode({
+            'invitationId': invitationIds.last,
+            'link':
+                'https://invite.test/invite#${'x' * 42}${invitationIds.length}',
+            'expiresAt': _expiresAt,
+          }),
+        );
+      case ['invitations', final invitationId]:
+        invitationIds.remove(invitationId);
+      case ['ownership-offer', 'accept'] when !access.mayTakeOverOwnership:
+        return problemOf(
+          'account-may-not-take-over-ownership',
+          statusCode: HttpStatus.forbidden,
+        );
+    }
+    return (statusCode: HttpStatus.noContent, body: '');
+  }
+
+  static final _expiresAt = simulationStart
+      .add(const Duration(days: 1))
+      .millisecondsSinceEpoch;
 }
