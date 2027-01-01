@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Murmli.Backend.Billing.Extensions;
 using Murmli.Backend.Data;
 using Murmli.Backend.Data.Ai;
 using Murmli.Backend.Sync.Operations;
@@ -68,7 +69,7 @@ public sealed partial class AiPauseEditor(MurmliDbContext context, DatabaseUnits
         CancellationToken cancellationToken
     )
     {
-        if (!await LockActiveAccountAsync(accountId, cancellationToken))
+        if (!await context.LockActiveAccountForShareAsync(accountId, cancellationToken))
         {
             return AiSettingsChangeStatus.AccountGone;
         }
@@ -93,14 +94,4 @@ public sealed partial class AiPauseEditor(MurmliDbContext context, DatabaseUnits
         await context.SaveChangesAsync(cancellationToken);
         return AiSettingsChangeStatus.Stored;
     }
-
-    // Holds back the mark of an account deletion until the unit has ended
-    private async Task<bool> LockActiveAccountAsync(Guid accountId, CancellationToken cancellationToken) =>
-        (
-            await context
-                .Database.SqlQuery<Guid>(
-                    $"SELECT id AS \"Value\" FROM identity.users WHERE id = {accountId} AND deletion_started_at IS NULL FOR SHARE"
-                )
-                .ToListAsync(cancellationToken)
-        ).Count > 0;
 }

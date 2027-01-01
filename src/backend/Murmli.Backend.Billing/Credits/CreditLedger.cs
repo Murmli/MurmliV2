@@ -153,7 +153,8 @@ public sealed class CreditLedger
             async attemptCancellationToken =>
             {
                 if (
-                    !await LockActiveAccountAsync(accountId, attemptCancellationToken)
+                    // Before the balance, like an account deletion
+                    !await context.LockActiveAccountForShareAsync(accountId, attemptCancellationToken)
                     || await LockOrCreateBalanceAsync(accountId, attemptCancellationToken) is not { } balance
                 )
                 {
@@ -438,16 +439,6 @@ public sealed class CreditLedger
             context.ChangeTracker.Clear();
         }
     }
-
-    // Before the balance, like an account deletion, whose mark it holds back until the unit has ended
-    private async Task<bool> LockActiveAccountAsync(Guid accountId, CancellationToken cancellationToken) =>
-        (
-            await context
-                .Database.SqlQuery<Guid>(
-                    $"SELECT id AS \"Value\" FROM identity.users WHERE id = {accountId} AND deletion_started_at IS NULL FOR SHARE"
-                )
-                .ToListAsync(cancellationToken)
-        ).Count > 0;
 
     // A LINQ operator after FromSql would wrap the lock in a subquery
     private async Task<CreditBalance?> LockBalanceAsync(Guid accountId, CancellationToken cancellationToken) =>
