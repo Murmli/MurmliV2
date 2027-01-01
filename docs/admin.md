@@ -63,12 +63,12 @@ Ob das angemeldete Konto Zugang hat, weiß nur der Store `AdminAccess` (`src/app
 
 Die Startseite zeigt auf einen Blick, ob bei den [Einstellungen](#einstellungen) und beim [Verbrauch der KI](#verbrauch-der-ki) etwas zu tun ist, und ändert selbst nichts. `start/` setzt sie nur aus Zusammenfassungen zusammen, die in ihren Features liegen: `settings/setting-summary/` und `ai-usage/ai-usage-summary/`.
 
-- Einstellungen: ob alle gültig sind. Sonst steht dort, wie viele zu prüfen sind, mit Bezeichnung und dem Grund, „fehlt“ oder „ungültig“. Für diese gilt der Standard.
+- Einstellungen: ob alle gültig sind, gleich auf welcher der drei Seiten sie stehen. Sonst steht dort, wie viele zu prüfen sind, jede mit Bezeichnung, einem Link zu ihrer Seite und dem Grund, „fehlt“ oder „ungültig“. Für diese gilt der Standard.
 - KI: Kosten und Zahl der Antworten der letzten 30 Tage und von heute, darunter die Kosten je Tag als [Diagramm](#verbrauch-der-ki). Fehlen Preise, nennt die Karte die Modelle mit der Zahl ihrer Tage und verlinkt die [Preise der KI](#preise-der-ki). Ganz ohne Antworten steht statt des Diagramms „Kein Verbrauch in diesem Zeitraum.“
 - Einen Zeitraum in der Adresse (`?von=…&bis=…`) gibt es nur beim [Verbrauch der KI](#verbrauch-der-ki) und bei der [KI-Nutzung](#ki-nutzung) eines Kontos, die Übersicht ignoriert ihn und zeigt immer die letzten 30 Tage. Ihr Verbrauch kommt deshalb aus einem eigenen Store (`ai-usage-summary-store.ts`), denn `AiUsageStore` liest den Zeitraum aus der Adresse.
 - Pausiert die KI, steht das darüber, im Rahmen und nicht in `start/` ([KI-Pause](#ki-pause)).
 - Einstellungen und Verbrauch laden unabhängig voneinander. Scheitert eines davon, bleibt das andere stehen, und der Button in der Karte lädt nur das Gescheiterte noch einmal.
-- Jede der drei Karten mit einem Wert ist als Ganzes ein Link zu ihrer Seite: Das Pseudoelement des Links (`summary-link` in `src/styles.css`) bedeckt die Karte. Ein weiterer Link oder Button darin braucht `relative`, sonst ist er mit der Maus nicht erreichbar.
+- Jede der drei Karten mit einem Wert ist als Ganzes ein Link zu ihrer Seite: Das Pseudoelement des Links (`summary-link` in `src/styles.css`) bedeckt die Karte. Die Karte der Einstellungen führt zur Seite der ersten, die zu prüfen ist, und zu „Credits & Preise“, wenn alle gültig sind. Ein weiterer Link oder Button darin braucht `relative`, sonst ist er mit der Maus nicht erreichbar.
 
 ### Einstellungen
 

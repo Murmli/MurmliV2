@@ -1,5 +1,5 @@
 <div hlmCardHeader>
-	<h2 hlmCardDescription><a #link routerLink="/credits-preise" class="summary-link">Einstellungen</a></h2>
+	<h2 hlmCardDescription><a #link [routerLink]="summary()?.invalid.at(0)?.page ?? '/credits-preise'" class="summary-link">Einstellungen</a></h2>
 	<ng-icon hlmCardAction name="lucideArrowRight" class="summary-arrow" />
 	@if (summary(); as summary) {
 		<p class="text-3xl font-semibold tracking-tight tabular-nums">{{ summary.invalid.length ? summary.invalid.length + " zu prüfen" : "Alle gültig" }}</p>
@@ -12,7 +12,7 @@
 			<p>Dort gilt der Standard</p>
 			<ul class="mt-2 grid gap-1">
 				@for (setting of summary.invalid; track setting.name) {
-					<li appMessage="warning">{{ setting.title }}: {{ setting.isMissing ? "fehlt" : "ungültig" }}</li>
+					<li appMessage="warning"><a [routerLink]="setting.page" class="link relative">{{ setting.title }}</a>: {{ setting.isMissing ? "fehlt" : "ungültig" }}</li>
 				}
 			</ul>
 		} @else {
