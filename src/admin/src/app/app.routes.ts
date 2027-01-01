@@ -6,6 +6,7 @@ import { AiPause } from "./ai-pause/ai-pause/ai-pause";
 import { AiUsage } from "./ai-usage/ai-usage/ai-usage";
 import { MinimumVersions } from "./minimum-versions/minimum-versions/minimum-versions";
 import { NotFound } from "./not-found/not-found";
+import type { SettingPage } from "./settings/setting-text";
 import { Settings } from "./settings/settings/settings";
 import { Start } from "./start/start";
 import { AccountAiUsage } from "./users/account-ai-usage/account-ai-usage";
@@ -25,7 +26,24 @@ export const routes: Routes = [
 		component: MinimumVersions,
 		title: "Mindestversion",
 	},
-	{ path: "einstellungen", component: Settings, title: "Einstellungen" },
+	{
+		path: "credits-preise",
+		component: Settings,
+		title: "Credits & Preise",
+		data: { page: "/credits-preise" satisfies SettingPage },
+	},
+	{
+		path: "abo-teilen",
+		component: Settings,
+		title: "Abo & Teilen",
+		data: { page: "/abo-teilen" satisfies SettingPage },
+	},
+	{
+		path: "technik",
+		component: Settings,
+		title: "Technik",
+		data: { page: "/technik" satisfies SettingPage },
+	},
 	{ path: "ki-verbrauch", component: AiUsage, title: "Verbrauch der KI" },
 	{ path: "ki-preise", component: AiModelPrices, title: "KI-Preise" },
 	{ path: "ki-modelle", component: AiModels, title: "KI-Modelle" },

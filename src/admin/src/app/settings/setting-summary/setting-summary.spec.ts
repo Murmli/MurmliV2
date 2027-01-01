@@ -82,6 +82,33 @@ describe("SettingSummary", () => {
 		]);
 	});
 
+	it("leads to the page of the first setting to check and from each to its own", async () => {
+		await show(
+			credits,
+			{
+				...credits,
+				name: "SharedSubscriptionMaximumPersons",
+				storedValue: "12a",
+				isValid: false,
+			},
+			{ ...credits, name: "SomethingNew", storedValue: null, isValid: false },
+		);
+
+		expect(findLink("Einstellungen").getAttribute("href")).toBe("/abo-teilen");
+		expect(findLink("Höchstzahl der Personen").getAttribute("href")).toBe(
+			"/abo-teilen",
+		);
+		expect(findLink("SomethingNew").getAttribute("href")).toBe("/technik");
+	});
+
+	it("leads to the credits when all settings are valid", async () => {
+		await show({ ...credits, name: "RenewalTolerance" }, credits);
+
+		expect(findLink("Einstellungen").getAttribute("href")).toBe(
+			"/credits-preise",
+		);
+	});
+
 	it("keeps the focus on the retry until the settings are there, then moves it to their link", async () => {
 		await refuse(backend.expectOne(settingsUrl), 503);
 		const retry = findButton("Einstellungen erneut laden");

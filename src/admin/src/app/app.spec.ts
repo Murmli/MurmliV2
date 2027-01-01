@@ -177,12 +177,12 @@ describe("App", () => {
 		expect(findNavigation()).not.toBeNull();
 		expect(readCurrent()).toBeUndefined();
 
-		await TestBed.inject(Router).navigateByUrl("/einstellungen");
+		await TestBed.inject(Router).navigateByUrl("/technik");
 		await settle();
 
-		expect(readCurrent()).toBe("Einstellungen");
-		expect(page.querySelector("main h1")?.textContent).toBe("Einstellungen");
-		expect(document.title).toBe("Einstellungen – Murmli Admin");
+		expect(readCurrent()).toBe("Technik");
+		expect(page.querySelector("main h1")?.textContent).toBe("Technik");
+		expect(document.title).toBe("Technik – Murmli Admin");
 	});
 
 	it("says that the access is checked until the API answers", async () => {
@@ -191,9 +191,7 @@ describe("App", () => {
 		expect(page.querySelector("main [role=status]")?.textContent).toContain(
 			"Dein Zugang wird geprüft",
 		);
-		expect(
-			findNavigation()?.querySelector("[href='/einstellungen']"),
-		).toBeNull();
+		expect(findNavigation()?.querySelector("[href='/technik']")).toBeNull();
 		expect(document.title).toBe("Murmli Admin");
 	});
 
@@ -372,10 +370,58 @@ describe("App", () => {
 
 	it("leaves the focus in the navigation", async () => {
 		await signIn();
-		await follow("Einstellungen");
+		await follow("Technik");
 
-		expect(page.querySelector("main h1")?.textContent).toBe("Einstellungen");
-		expect(document.activeElement).toBe(findLink("Einstellungen"));
+		expect(page.querySelector("main h1")?.textContent).toBe("Technik");
+		expect(document.activeElement).toBe(findLink("Technik"));
+	});
+
+	it("shows each setting on exactly one page, also one per product and one it does not know", async () => {
+		const pages = {
+			"Credits & Preise": [
+				"StartingCredits",
+				"RefineShoppingListItemPrice",
+				"SubscriptionQuota.prodExample",
+			],
+			"Abo & Teilen": [
+				"SharedSubscriptionMaximumPersons",
+				"SharedSubscriptionInvitationLifetime",
+				"SharedSubscriptionJoinLifetime",
+				"SubscriptionShareable.prodExample",
+			],
+			Technik: [
+				"RenewalTolerance",
+				"DepletionTolerance",
+				"RevenueCatEventRetention",
+				"RevenueCatDeletionRetention",
+				"SomethingNew",
+			],
+		};
+		const names = Object.values(pages).flat();
+		await signIn();
+
+		for (const [label, expected] of Object.entries(pages)) {
+			await click(label);
+			await answer(backend.expectOne(adminUrl), {
+				appliesWithinSeconds: 90,
+				settings: names.map((name) => ({
+					name,
+					kind: "integer",
+					minimum: "3",
+					maximum: "4000",
+					value: "1234",
+					storedValue: "1234",
+					isValid: true,
+				})),
+			} satisfies SettingList);
+
+			expect(page.querySelector("main h1")?.textContent).toBe(label);
+			expect(
+				Array.from(page.querySelectorAll("tbody"), ({ textContent }) =>
+					names.find((name) => textContent?.includes(name)),
+				),
+			).toEqual(expected);
+		}
 	});
 
 	it("says above the pages of the AI that it is paused until a person starts it again", async () => {
@@ -416,7 +462,7 @@ describe("App", () => {
 
 	it("closes an open confirmation without sending anything when the session ends", async () => {
 		await signIn();
-		await TestBed.inject(Router).navigateByUrl("/einstellungen");
+		await TestBed.inject(Router).navigateByUrl("/credits-preise");
 		await settle();
 		backend.expectOne(adminUrl).flush({
 			appliesWithinSeconds: 90,
@@ -519,10 +565,10 @@ describe("App", () => {
 		expect(findNavigation()).toBeNull();
 
 		await click("Navigation ein- oder ausklappen");
-		await click("Einstellungen");
+		await click("Technik");
 
 		expect(findNavigation()).toBeNull();
-		expect(page.querySelector("main h1")?.textContent).toBe("Einstellungen");
+		expect(page.querySelector("main h1")?.textContent).toBe("Technik");
 	});
 
 	it("notices that a step back or the end of the access has closed the navigation of the phone", async () => {

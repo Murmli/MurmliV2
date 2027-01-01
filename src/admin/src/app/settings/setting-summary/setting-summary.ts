@@ -42,11 +42,15 @@ export class SettingSummary {
 			count: settings.length,
 			invalid: settings
 				.filter(({ isValid }) => !isValid)
-				.map(({ name, storedValue }) => ({
-					name,
-					title: describeTitle(findSettingText(name)),
-					isMissing: storedValue === null,
-				})),
+				.map(({ name, storedValue }) => {
+					const text = findSettingText(name);
+					return {
+						name,
+						page: text.page,
+						title: describeTitle(text),
+						isMissing: storedValue === null,
+					};
+				}),
 		};
 	});
 	private readonly link = viewChild.required<ElementRef<HTMLElement>>("link");

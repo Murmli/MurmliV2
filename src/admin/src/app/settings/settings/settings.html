@@ -1,21 +1,38 @@
-<h1 class="text-2xl font-semibold tracking-tight">Einstellungen</h1>
-@if (page(); as page) {
+<h1 class="text-2xl font-semibold tracking-tight">
+	@switch (page()) {
+		@case ("/credits-preise") {Credits &amp; Preise}
+		@case ("/abo-teilen") {Abo &amp; Teilen}
+		@case ("/technik") {Technik}
+	}
+</h1>
+@if (page() === "/credits-preise") {
 	<p class="mt-2 max-w-3xl text-muted-foreground">
-		Eine Änderung gilt spätestens nach {{ page.appliesWithin }} überall. Die Werte stehen nur in der Datenbank. Wird sie gelöscht, gelten wieder die aus dem Secret <span class="font-mono">BILLING_DEFAULTS</span>. Was dauerhaft gelten soll, gehört deshalb auch dorthin.
+		Hier geht es um Credits: womit Nutzer beginnen, was ihnen ein Abo gibt und was eine Aktion sie kostet. Was die KI selbst kostet, steht unter <a routerLink="/ki-preise" class="link">KI-Preise</a>.
 	</p>
-	<details class="group mt-6 rounded-xl bg-card shadow-xs ring-1 ring-foreground/10 forced-colors:border">
-		<summary class="flex cursor-pointer list-none items-center gap-2 rounded-xl px-6 py-3 font-medium focus-outline [&::-webkit-details-marker]:hidden">
-			<ng-icon name="lucideChevronRight" class="text-[length:--spacing(4)] text-muted-foreground transition-transform group-open:rotate-90" />
-			Alle Werte für das Secret
-		</summary>
-		<div class="border-t px-6 py-4">
-			<p class="max-w-3xl text-muted-foreground">
-				Ersetze immer den ganzen Inhalt des Secrets, er wirkt ab dem nächsten Deploy. Hier fehlen Standards für Einstellungen, die diese Version noch nicht kennt, und für Produkte, die erst seit dem letzten Deploy im Secret stehen.
-			</p>
-			<app-copy-text class="mt-3 block" name="BILLING_DEFAULTS" [text]="page.defaults" />
-		</div>
-	</details>
-	@for (section of page.sections; track section.heading) {
+}
+@if (content(); as content) {
+	@let isTechnical = page() === "/technik";
+	<p class="mt-2 max-w-3xl text-muted-foreground">
+		Eine Änderung gilt spätestens nach {{ content.appliesWithin }} überall. Die Werte stehen nur in der Datenbank. Wird sie gelöscht, gelten wieder die aus dem Secret <span class="font-mono">BILLING_DEFAULTS</span>. Was dauerhaft gelten soll, gehört deshalb auch dorthin.
+		@if (!isTechnical) {
+			Alle Werte für das Secret gibt es zum Kopieren unter <a routerLink="/technik" class="link">Technik</a>.
+		}
+	</p>
+	@if (isTechnical) {
+		<details class="group mt-6 rounded-xl bg-card shadow-xs ring-1 ring-foreground/10 forced-colors:border">
+			<summary class="flex cursor-pointer list-none items-center gap-2 rounded-xl px-6 py-3 font-medium focus-outline [&::-webkit-details-marker]:hidden">
+				<ng-icon name="lucideChevronRight" class="text-[length:--spacing(4)] text-muted-foreground transition-transform group-open:rotate-90" />
+				Alle Werte für das Secret
+			</summary>
+			<div class="border-t px-6 py-4">
+				<p class="max-w-3xl text-muted-foreground">
+					Ersetze immer den ganzen Inhalt des Secrets, er wirkt ab dem nächsten Deploy. Hier fehlen Standards für Einstellungen, die diese Version noch nicht kennt, und für Produkte, die erst seit dem letzten Deploy im Secret stehen.
+				</p>
+				<app-copy-text class="mt-3 block" name="BILLING_DEFAULTS" [text]="content.defaults" />
+			</div>
+		</details>
+	}
+	@for (section of content.sections; track section.heading) {
 		@let headingId = "settings-" + $index;
 		<!-- Not flex: Chromium makes a table with rowspan too low as a flex item, and the card cuts its last row off -->
 		<section hlmCard class="mt-6 block py-0">
@@ -33,7 +50,7 @@
 					</tr>
 				</thead>
 				@for (setting of section.settings; track setting.name) {
-					<tbody appSettingItem [setting]="setting" [appliesWithin]="page.appliesWithin"></tbody>
+					<tbody appSettingItem [setting]="setting" [appliesWithin]="content.appliesWithin"></tbody>
 				}
 			</table>
 		</section>

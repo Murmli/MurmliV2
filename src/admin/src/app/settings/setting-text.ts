@@ -1,4 +1,8 @@
+/** The address of a page that shows settings. */
+export type SettingPage = "/credits-preise" | "/abo-teilen" | "/technik";
+
 export interface SettingText {
+	readonly page: SettingPage;
 	/** The heading above the setting. Null only for a setting per product, its label is the heading. */
 	readonly section: string | null;
 	readonly label: string;
@@ -12,6 +16,7 @@ const texts = new Map<string, Omit<SettingText, "productId">>([
 	[
 		"StartingCredits",
 		{
+			page: "/credits-preise",
 			section: "Credits",
 			label: "Startguthaben",
 			explanation: "Credits, mit denen ein neues Konto beginnt.",
@@ -20,6 +25,7 @@ const texts = new Map<string, Omit<SettingText, "productId">>([
 	[
 		"RefineShoppingListItemPrice",
 		{
+			page: "/credits-preise",
 			section: "Credits",
 			label: "Preis für das Bereinigen",
 			explanation:
@@ -29,7 +35,8 @@ const texts = new Map<string, Omit<SettingText, "productId">>([
 	[
 		"RenewalTolerance",
 		{
-			section: "Abo",
+			page: "/technik",
+			section: "Toleranzen",
 			label: "Toleranz nach dem Abo-Ende",
 			explanation:
 				"Wie lange ein Abo nach seinem Ende aktiv bleibt, solange RevenueCat kein Ende meldet.",
@@ -40,7 +47,8 @@ const texts = new Map<string, Omit<SettingText, "productId">>([
 	[
 		"DepletionTolerance",
 		{
-			section: "Abo",
+			page: "/technik",
+			section: "Toleranzen",
 			label: "Toleranz nach dem Fall unter die Schwelle",
 			explanation:
 				"Wie lange die Auskunft, was ein Konto darf, beim bisherigen Grund bleibt, nachdem der Kontostand unter die Schwelle gefallen ist. Bei 0 wechselt sie sofort.",
@@ -49,6 +57,7 @@ const texts = new Map<string, Omit<SettingText, "productId">>([
 	[
 		"RevenueCatEventRetention",
 		{
+			page: "/technik",
 			section: "RevenueCat",
 			label: "Aufbewahrung der RevenueCat-Ereignisse",
 			explanation:
@@ -60,6 +69,7 @@ const texts = new Map<string, Omit<SettingText, "productId">>([
 	[
 		"RevenueCatDeletionRetention",
 		{
+			page: "/technik",
 			section: "RevenueCat",
 			label: "Aufbewahrung der Löschvermerke für RevenueCat",
 			explanation:
@@ -71,6 +81,7 @@ const texts = new Map<string, Omit<SettingText, "productId">>([
 	[
 		"SharedSubscriptionMaximumPersons",
 		{
+			page: "/abo-teilen",
 			section: "Abo-Teilung",
 			label: "Höchstzahl der Personen",
 			explanation: "Wie viele Personen eine Abo-Teilung höchstens hat.",
@@ -79,6 +90,7 @@ const texts = new Map<string, Omit<SettingText, "productId">>([
 	[
 		"SharedSubscriptionInvitationLifetime",
 		{
+			page: "/abo-teilen",
 			section: "Abo-Teilung",
 			label: "Gültigkeit einer Einladung",
 			explanation:
@@ -88,6 +100,7 @@ const texts = new Map<string, Omit<SettingText, "productId">>([
 	[
 		"SharedSubscriptionJoinLifetime",
 		{
+			page: "/abo-teilen",
 			section: "Abo-Teilung",
 			label: "Wartezeit eines Beitritts",
 			explanation:
@@ -97,6 +110,7 @@ const texts = new Map<string, Omit<SettingText, "productId">>([
 	[
 		"SubscriptionQuota",
 		{
+			page: "/credits-preise",
 			section: null,
 			label: "Kontingent",
 			explanation:
@@ -106,6 +120,7 @@ const texts = new Map<string, Omit<SettingText, "productId">>([
 	[
 		"SubscriptionShareable",
 		{
+			page: "/abo-teilen",
 			section: null,
 			label: "Abo teilbar",
 			explanation: "Ob sich ein Abo teilen lässt, je Produkt.",
@@ -123,5 +138,5 @@ export function findSettingText(name: string): SettingText {
 	const text = texts.get(group);
 	return text
 		? { ...text, productId: productId.join(".") }
-		: { section: "Weitere", label: name };
+		: { page: "/technik", section: "Weitere", label: name };
 }

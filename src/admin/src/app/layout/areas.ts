@@ -2,9 +2,11 @@ import {
 	lucideChartColumn,
 	lucideCircleDollarSign,
 	lucideCirclePause,
+	lucideCoins,
 	lucideCpu,
 	lucideKeyRound,
 	lucideLayoutDashboard,
+	lucideShare2,
 	lucideSlidersHorizontal,
 	lucideSmartphone,
 	lucideUsers,
@@ -50,11 +52,9 @@ export const areas: readonly Area[] = [
 	{
 		label: "Abo & Credits",
 		pages: [
-			{
-				path: "/einstellungen",
-				label: "Einstellungen",
-				icon: lucideSlidersHorizontal,
-			},
+			{ path: "/credits-preise", label: "Credits & Preise", icon: lucideCoins },
+			{ path: "/abo-teilen", label: "Abo & Teilen", icon: lucideShare2 },
+			{ path: "/technik", label: "Technik", icon: lucideSlidersHorizontal },
 		],
 	},
 	aiArea,
