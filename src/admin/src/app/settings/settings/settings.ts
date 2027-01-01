@@ -1,5 +1,5 @@
 import { Component, computed, inject, input } from "@angular/core";
-import { RouterLink } from "@angular/router";
+import { ActivatedRoute, RouterLink } from "@angular/router";
 import { NgIcon, provideIcons } from "@ng-icons/core";
 import { lucideChevronRight } from "@ng-icons/lucide";
 import { HlmButtonImports } from "@spartan-ng/helm/button";
@@ -39,6 +39,7 @@ interface SettingSection {
 export class Settings {
 	/** From the data of the route. */
 	readonly page = input.required<SettingPage>();
+	protected readonly title = inject(ActivatedRoute).snapshot.title;
 	protected readonly store = inject(SettingStore);
 	protected readonly content = computed(() => {
 		if (!this.store.list.hasValue()) {
