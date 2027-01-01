@@ -45,40 +45,6 @@ internal static class AdminAccountEndpoints
             : CommonProblems.InvalidRequest();
     }
 
-    public static async Task<IResult> GetCreditsAsync(
-        HttpContext httpContext,
-        [FromBody] AdminAccountRequest? request,
-        [FromServices] AdminAccountReader reader,
-        [FromServices] CreditLedger creditLedger,
-        CancellationToken cancellationToken
-    )
-    {
-        if (request?.AccountId is not { } accountId)
-        {
-            return CommonProblems.InvalidRequest();
-        }
-
-        if (await reader.FindAsync(accountId, cancellationToken) is not { } account)
-        {
-            return AccountMissing(accountId, GetOwnAccountId(httpContext));
-        }
-
-        var corrections = await creditLedger.GetCorrectionsAsync(accountId, cancellationToken);
-        return TypedResults.Ok(
-            new AdminAccountCreditsResponse(
-                account,
-                [
-                    .. corrections.Select(correction => new AdminCreditCorrectionResponse(
-                        correction.Amount,
-                        correction.Reason,
-                        correction.BookedAt.ToUnixTimeMilliseconds(),
-                        correction.CorrectedBy
-                    )),
-                ]
-            )
-        );
-    }
-
     public static async Task<IResult> ListCreditBookingsAsync(
         HttpContext httpContext,
         [FromBody] AdminCreditBookingsRequest? request,

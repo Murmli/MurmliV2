@@ -479,15 +479,6 @@ public static class WebApplicationExtensions
                 "Finds accounts by their ID or a part of their display name, with their credit balance. The term, the order, the limit and the problem types are described in docs/api.md."
             );
         adminEndpoints
-            .MapPost("/accounts/credits", AdminAccountEndpoints.GetCreditsAsync)
-            .Produces<AdminAccountCreditsResponse>(StatusCodes.Status200OK)
-            .ProducesProblem(StatusCodes.Status400BadRequest)
-            .ProducesProblem(StatusCodes.Status404NotFound)
-            .ProducesProblem(StatusCodes.Status410Gone)
-            .WithDescription(
-                "Shows the credit balance of an account and its corrections, the newest first. The values and the problem types are described in docs/api.md."
-            );
-        adminEndpoints
             .MapPost("/accounts/credit-bookings", AdminAccountEndpoints.ListCreditBookingsAsync)
             .Produces<AdminCreditBookingsResponse>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest)

@@ -281,8 +281,6 @@ public class WebApplicationExtensionsTests(PostgresFixture postgres) : IClassFix
         Assert.True(changeMinimumVersion.GetProperty("requestBody").GetProperty("content").TryGetProperty("application/json", out _));
         var searchAccounts = paths.GetProperty(AdminAccountSteps.SearchPath).GetProperty("post");
         AssertDescribedOperation(searchAccounts, ["200", "400", "403", "503"]);
-        var readCredits = paths.GetProperty(AdminAccountSteps.CreditsPath).GetProperty("post");
-        AssertDescribedOperation(readCredits, ["200", "400", "403", "404", "410", "503"]);
         var correctCredits = paths.GetProperty(AdminAccountSteps.CorrectionsPath).GetProperty("post");
         AssertDescribedOperation(correctCredits, ["200", "400", "403", "404", "409", "410", "503"]);
         AssertTakesOperationId(correctCredits);
@@ -312,7 +310,6 @@ public class WebApplicationExtensionsTests(PostgresFixture postgres) : IClassFix
         Assert.All(
             [
                 searchAccounts,
-                readCredits,
                 correctCredits,
                 readRole,
                 changeRole,
@@ -331,7 +328,6 @@ public class WebApplicationExtensionsTests(PostgresFixture postgres) : IClassFix
         Assert.True(schemas.TryGetProperty("AdminAccountSearchRequest", out _));
         Assert.True(schemas.TryGetProperty("AdminAccountSearchResponse", out _));
         Assert.True(schemas.TryGetProperty("AdminAccountRequest", out _));
-        Assert.True(schemas.TryGetProperty("AdminAccountCreditsResponse", out _));
         Assert.True(schemas.TryGetProperty("AdminCreditCorrectionRequest", out _));
         Assert.True(schemas.TryGetProperty("AdminAccountResponse", out _));
         Assert.True(schemas.TryGetProperty("AdminAccountListResponse", out _));

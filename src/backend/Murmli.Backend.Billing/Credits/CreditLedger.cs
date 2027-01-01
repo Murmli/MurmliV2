@@ -251,36 +251,6 @@ public sealed class CreditLedger
         return isExecuted ? result : CreditCorrectionResult.AccountGone;
     }
 
-    // Newest first, for the admin area only: the app shows neither the reason nor who corrected
-    public Task<List<CreditCorrectionEntry>> GetCorrectionsAsync(Guid accountId, CancellationToken cancellationToken = default) =>
-        context
-            .Set<CreditBooking>()
-            .Where(booking => booking.AccountId == accountId)
-            .Join(
-                context.Set<CreditCorrection>(),
-                booking => booking.Id,
-                correction => correction.BookingId,
-                (booking, correction) =>
-                    new
-                    {
-                        booking.Id,
-                        booking.Amount,
-                        booking.BookedAt,
-                        correction.Reason,
-                        correction.AuthorAccountId,
-                    }
-            )
-            .OrderByDescending(correction => correction.BookedAt)
-            .ThenByDescending(correction => correction.Id)
-            .LeftJoin(
-                context.Users,
-                correction => correction.AuthorAccountId,
-                user => user.Id,
-                (correction, user) =>
-                    new CreditCorrectionEntry(correction.Amount, correction.Reason, correction.BookedAt, user == null ? null : user.DisplayName)
-            )
-            .ToListAsync(cancellationToken);
-
     // By lots, not by the time of the bookings: a reversal can still give credits back to an earlier period
     public Task<List<CreditUsage>> GetUsageOfRunningPeriodAsync(Guid accountId, CancellationToken cancellationToken = default)
     {

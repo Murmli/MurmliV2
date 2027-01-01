@@ -80,11 +80,12 @@ public class AdminAccountTelemetryTests(PostgresFixture postgres)
                 PostgresErrorCodes.RaiseException
             );
             await AssertAnswerAsync(admin.CorrectCreditsAsync(accountId, failing, failingReason), HttpStatusCode.InternalServerError);
-            var credits = await admin.ReadAccountCreditsAsync(accountId);
-            Assert.Equal(balance, credits.Account.Balance);
-            Assert.Equal([-deduction, credit], credits.Corrections.Select(correction => correction.Amount).Order());
-            var bookings = (await admin.ReadAccountBookingsAsync(accountId)).Bookings;
-            Assert.Equal([null, bookedReason, bookedReason], bookings.Select(booking => booking.Reason).Order());
+            var page = await admin.ReadAccountBookingsAsync(accountId);
+            Assert.Equal(balance, page.Account.Balance);
+            Assert.Equal(
+                [(-deduction, bookedReason), (startingCredits, null), (credit, bookedReason)],
+                page.Bookings.Select(booking => (booking.Amount, booking.Reason)).Order()
+            );
             await AssertAnswerAsync(admin.GetAccountAiUsageAsync(accountId), HttpStatusCode.OK);
             var subscription = RevenueCatSteps.CreateSubscription("sub1", 0, 30);
             subscription["product_id"] = product;
@@ -120,7 +121,6 @@ public class AdminAccountTelemetryTests(PostgresFixture postgres)
             AdminAccountSteps.AiUsagePath,
             AdminAccountSteps.BookingsPath,
             AdminAccountSteps.CorrectionsPath,
-            AdminAccountSteps.CreditsPath,
             AdminAccountSteps.SearchPath,
             AdminAccountSteps.SubscriptionRefreshesPath,
             AdminAccountSteps.SubscriptionsPath
