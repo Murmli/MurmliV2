@@ -201,7 +201,7 @@ Die [Pause](ai.md#ki-pausieren) (`ai.pause`) und ihr Protokoll (`ai.pause_change
 
 Regeln von `AdminRoleEditor`, der die Rolle eines Kontos (`identity.users.roles`) über die API ändert ([authentication.md](authentication.md#zugang-zum-admin-bereich), [api.md](api.md#rolle-admin)):
 
-- Transaktion: eine Einheit der Execution Strategy in READ COMMITTED mit `lock_timeout` (`DatabaseUnits.ExecuteAsync` wie bei der [Abo-Teilung](#abo-teilung)). Rolle und Zeile im Protokoll (`identity.admin_role_changes`) gehen in einem `SaveChangesAsync` hinaus.
+- Transaktion: eine Einheit der Execution Strategy in READ COMMITTED mit `lock_timeout` (`AdminAccountUnits.ChangeAsync` über `DatabaseUnits.ExecuteAsync` wie bei der [Abo-Teilung](#abo-teilung)). Rolle und Zeile im Protokoll (`identity.admin_role_changes`) gehen in einem `SaveChangesAsync` hinaus.
 - Sperren: das ändernde und das betroffene Konto, beide in einer Anweisung und in der Reihenfolge ihrer Konto-ID. In der Reihenfolge der Anfrage warteten zwei Konten, die sich gleichzeitig gegenseitig ändern, aufeinander. Einen Bereich oder einen Kontostand sperrt die Einheit nie.
 - Mindestens ein Konto behält die Rolle: Unter der Sperre muss das ändernde Konto sie noch haben, und sich selbst kann es sie nicht nehmen. Nach jedem Entzug hat sie also mindestens das Konto, das ihn vorgenommen hat. Verworfen: ein Concurrency-Token am betroffenen Konto wie bei den [Einstellungen](#einstellungen) (nähmen zwei Konten sich die Rolle gegenseitig, änderte jede Einheit eine andere Zeile, und beide gelängen) und das Zählen der Konten mit der Rolle (bräuchte eine Sperre über alle).
 - Ein Konto, dessen Löschung begonnen hat, kommt aus der Sperre nicht zurück. Eine Markierung „wird gelöscht“, die gleichzeitig kommt, wartet auf die Sperre.
@@ -215,7 +215,7 @@ Eigenes SQL, nur feste Anweisungen, Werte immer als Parameter:
 
 | Anweisung | Aufruf | Warum nicht LINQ |
 | --- | --- | --- |
-| Beide Konten (`LockActiveAccountsAsync`): `SELECT * FROM identity.users WHERE id IN (…, …) AND deletion_started_at IS NULL ORDER BY id FOR NO KEY UPDATE` | `FromSql(…).AsTracking().ToListAsync()` ohne LINQ-Operator danach, ein fehlendes Konto ist gelöscht oder wird gelöscht | EF Core kann keine Zeilensperren |
+| Beide Konten (`AdminAccountUnits.ChangeAsync`): `SELECT * FROM identity.users WHERE id IN (…, …) AND deletion_started_at IS NULL ORDER BY id FOR NO KEY UPDATE` | `FromSql(…).AsTracking().ToListAsync()` ohne LINQ-Operator danach, ein fehlendes Konto ist gelöscht oder wird gelöscht | EF Core kann keine Zeilensperren |
 
 ## Sperre der KI
 

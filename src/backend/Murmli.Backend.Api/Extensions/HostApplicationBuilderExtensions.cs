@@ -154,6 +154,7 @@ public static class HostApplicationBuilderExtensions
         builder.Services.AddScoped<ProductSearch>();
         builder.Services.AddScoped<AdminAccountReader>();
         builder.Services.AddScoped<AdminAccountAiUsageReport>();
+        builder.Services.AddScoped<AdminAccountUnits>();
         builder.Services.AddScoped<AdminRoleEditor>();
         builder.Services.AddScoped<AdminAiLockEditor>();
         builder.Services.AddScoped<AdminAccountLockEditor>();

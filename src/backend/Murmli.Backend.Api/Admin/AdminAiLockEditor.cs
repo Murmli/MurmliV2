@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using Murmli.Backend.Api.Database;
 using Murmli.Backend.Api.Extensions;
 using Murmli.Backend.Billing.Credits;
 using Murmli.Backend.Data;
@@ -7,7 +6,7 @@ using Murmli.Backend.Data.Identity;
 
 namespace Murmli.Backend.Api.Admin;
 
-internal sealed class AdminAiLockEditor(MurmliDbContext context, DatabaseUnits units, CreditLedger creditLedger, TimeProvider timeProvider)
+internal sealed class AdminAiLockEditor(MurmliDbContext context, AdminAccountUnits units, CreditLedger creditLedger, TimeProvider timeProvider)
 {
     // Null for an account that does not exist or whose deletion has begun
     public Task<AdminAiLockResponse?> FindAsync(Guid accountId, CancellationToken cancellationToken = default)
@@ -19,7 +18,7 @@ internal sealed class AdminAiLockEditor(MurmliDbContext context, DatabaseUnits u
             .SingleOrDefaultAsync(cancellationToken);
     }
 
-    public async Task<AdminAccountChangeResult> ChangeAsync(
+    public Task<AdminAccountChangeResult> ChangeAsync(
         Guid accountId,
         bool isLocked,
         string reason,
@@ -27,62 +26,43 @@ internal sealed class AdminAiLockEditor(MurmliDbContext context, DatabaseUnits u
         CancellationToken cancellationToken = default
     )
     {
-        if (accountId == authorAccountId)
-        {
-            return AdminAccountChangeResult.OwnAccount;
-        }
-
         var changeId = Guid.NewGuid();
-        return await units.ExecuteAsync(
-            attemptCancellationToken => ChangeInUnitAsync(changeId, accountId, isLocked, reason, authorAccountId, attemptCancellationToken),
-            // A replay after an ambiguous commit would take its own change for that of someone else
-            verifyCancellationToken => context.Set<AiLockChange>().AnyAsync(change => change.Id == changeId, verifyCancellationToken),
+        return units.ChangeAsync<AiLockChange>(
+            accountId,
+            authorAccountId,
+            change => change.Id == changeId,
+            async (_, account, attemptCancellationToken) =>
+            {
+                if (account is null)
+                {
+                    return AdminAccountChangeResult.AccountMissing;
+                }
+
+                if (account.IsAiLocked == isLocked)
+                {
+                    return AdminAccountChangeResult.Conflict;
+                }
+
+                var now = timeProvider.GetUtcNow();
+                account.IsAiLocked = isLocked;
+                // Lifting sets it as well, otherwise what arrived during the lock would be caught up
+                account.AiExcludedUntil = now;
+                context.Add(
+                    new AiLockChange
+                    {
+                        Id = changeId,
+                        AccountId = accountId,
+                        IsLocked = isLocked,
+                        Reason = reason,
+                        ChangedAt = now,
+                        AuthorAccountId = authorAccountId,
+                    }
+                );
+                await context.SaveChangesAsync(attemptCancellationToken);
+                await creditLedger.MarkAccessChangedAsync([accountId], attemptCancellationToken);
+                return AdminAccountChangeResult.Stored;
+            },
             cancellationToken
         );
-    }
-
-    private async Task<AdminAccountChangeResult> ChangeInUnitAsync(
-        Guid changeId,
-        Guid accountId,
-        bool isLocked,
-        string reason,
-        Guid authorAccountId,
-        CancellationToken cancellationToken
-    )
-    {
-        var accounts = await context.LockActiveAccountsAsync(authorAccountId, accountId, cancellationToken);
-        if (accounts.All(user => user.Id != authorAccountId))
-        {
-            return AdminAccountChangeResult.AuthorGone;
-        }
-
-        if (accounts.SingleOrDefault(user => user.Id == accountId) is not { } account)
-        {
-            return AdminAccountChangeResult.AccountMissing;
-        }
-
-        if (account.IsAiLocked == isLocked)
-        {
-            return AdminAccountChangeResult.Conflict;
-        }
-
-        var now = timeProvider.GetUtcNow();
-        account.IsAiLocked = isLocked;
-        // Lifting sets it as well, otherwise what arrived during the lock would be caught up
-        account.AiExcludedUntil = now;
-        context.Add(
-            new AiLockChange
-            {
-                Id = changeId,
-                AccountId = accountId,
-                IsLocked = isLocked,
-                Reason = reason,
-                ChangedAt = now,
-                AuthorAccountId = authorAccountId,
-            }
-        );
-        await context.SaveChangesAsync(cancellationToken);
-        await creditLedger.MarkAccessChangedAsync([accountId], cancellationToken);
-        return AdminAccountChangeResult.Stored;
     }
 }
