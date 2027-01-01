@@ -215,6 +215,36 @@ void main() {
       opened.expectNoNoticeEmitted();
     });
 
+    test('because the account may not create it opens another list without a '
+        'notice', () async {
+      final opened = await startWithLists([listBlock('list-a', 'Alpha')]);
+      await opened.notifier.createList('Beta');
+      await pumpEventQueue();
+      final createdListId = opened.current.listId!;
+      opened.harness.server.answer(
+        (requestBody) => opened.harness.response(
+          token: 'second-token',
+          results: [
+            for (final commandId in sentCommandIds(requestBody))
+              commandResult(
+                commandId,
+                'rejected',
+                reason: 'accountMayNotWrite',
+              ),
+          ],
+          removedScopes: [
+            {'scopeId': createdListId, 'removedByOwnAccount': false},
+          ],
+        ),
+      );
+
+      await opened.harness.core.runRound();
+      await pumpEventQueue();
+
+      expect(opened.current, const OpenedShoppingListState(listId: 'list-a'));
+      opened.expectNoNoticeEmitted();
+    });
+
     test('because the owner removed the person after they had left and joined '
         'again raises the notice', () async {
       final opened = await startWithAlphaBetaGamma('list-b');

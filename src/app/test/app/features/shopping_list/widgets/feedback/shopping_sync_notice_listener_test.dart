@@ -4,18 +4,24 @@ import 'package:app/app/core/accessibility/accessibility_action_timeout_provider
 import 'package:app/app/core/database/app_database_provider.dart';
 import 'package:app/app/core/router/app_router.dart';
 import 'package:app/app/core/router/app_router_provider.dart';
+import 'package:app/app/core/sync/sync_core.dart';
 import 'package:app/app/core/sync/sync_notice.dart';
 import 'package:app/app/features/settings/settings_page.dart';
 import 'package:app/app/features/shopping_list/models/writing/shopping_write_holds.dart';
+import 'package:app/app/features/shopping_list/providers/lists/opened_shopping_list_provider.dart';
 import 'package:app/app/features/shopping_list/views/lists/shopping_list_switcher_view.dart';
+import 'package:app/app/features/shopping_list/widgets/screen/shopping_list_screen.dart';
 import 'package:app/app/ui_kit/components/dialogs/message_dialog.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../../helpers/account_statuses.dart';
+import '../../../../../helpers/authentication.dart';
 import '../../../../../helpers/lifecycle.dart';
 import '../../../../../helpers/shopping_list/shopping_list_tab.dart';
+import '../../../../core/sync/sync_test_setup.dart';
 
 typedef _Notice = ({
   SyncNoticeKind kind,
@@ -25,7 +31,8 @@ typedef _Notice = ({
 });
 
 void main() {
-  final shoppingList = AppLocale.de.buildSync().shoppingList;
+  final translations = AppLocale.de.buildSync();
+  final shoppingList = translations.shoppingList;
   final lists = shoppingList.lists;
   final unappliedChanges = shoppingList.unappliedChanges;
 
@@ -69,6 +76,43 @@ void main() {
         }
       }),
     );
+    await settleShoppingWrite(tester);
+  }
+
+  /// Answers the next round of the sync and rejects every change because the
+  /// account may not write, naming [removedListId] as removed.
+  Future<void> syncRejectingAll(
+    WidgetTester tester,
+    ProviderContainer container, {
+    String? removedListId,
+  }) async {
+    recordAuthenticationRequests(
+      container,
+      respondFromApi: (request) async => jsonResponse({
+        'results': [
+          for (final commandId in sentCommandIds(request.data as RequestBody))
+            commandResult(commandId, 'rejected', reason: 'accountMayNotWrite'),
+        ],
+        'scopes': [
+          scopeBlock(
+            'personal',
+            records: [
+              {...accountStatusRecord(readOnlyStatus), 'id': 'personal'},
+            ],
+          ),
+        ],
+        'removedScopes': [
+          if (removedListId != null)
+            {'scopeId': removedListId, 'removedByOwnAccount': false},
+        ],
+        'coversAllScopes': false,
+        'token': 'token',
+        'hasMore': false,
+        'serverTime': DateTime.now().millisecondsSinceEpoch,
+        'settings': const <String, Object?>{},
+      }),
+    );
+    await tester.runAsync(container.read(syncCoreProvider).runRound);
     await settleShoppingWrite(tester);
   }
 
@@ -231,6 +275,194 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text(unappliedChanges.clockAhead), findsNothing);
+    });
+
+    testWidgets('several changes the account may not make share one message '
+        'that leads to the hint', (tester) async {
+      final container = await openShoppingListTab(tester);
+      await storeAccountStatus(tester, container, readOnlyStatus);
+
+      await receive(tester, container, [
+        rejection('accountMayNotWrite'),
+        rejection('accountMayNotWrite'),
+        rejection('accountMayNotWrite'),
+      ]);
+
+      expect(find.text(unappliedChanges.accountMayNotWrite), findsOneWidget);
+      expect(await storedNoticeIds(tester, container), isEmpty);
+
+      await tester.tap(find.text(unappliedChanges.more));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(translations.accountRestriction.titles.write),
+        findsOneWidget,
+      );
+      expect(
+        find.text(translations.accountRestriction.messages.withoutSubscription),
+        findsOneWidget,
+      );
+      expect(find.byType(SnackBar), findsNothing);
+    });
+
+    testWidgets('a list created offline that the account may not create '
+        'disappears with that message only', (tester) async {
+      final container = await openShoppingListTabWithItems(
+        tester,
+        openNames: ['Joghurt', 'Brot'],
+        checkedNames: [],
+      );
+      final listId = container.read(openedShoppingListProvider).listId;
+
+      await syncRejectingAll(tester, container, removedListId: listId);
+
+      expect(find.text('Joghurt'), findsNothing);
+      expect(container.read(openedShoppingListProvider).listId, isNull);
+      expect(find.byType(ShoppingListSwitcherView), findsNothing);
+      expect(find.text(unappliedChanges.accountMayNotWrite), findsOneWidget);
+      expect(find.text(unappliedChanges.more), findsOneWidget);
+
+      await tester.pump(const Duration(seconds: 11));
+      await settleShoppingWrite(tester);
+
+      expect(find.byType(SnackBar), findsNothing);
+      expect(await storedNoticeIds(tester, container), isEmpty);
+    });
+
+    testWidgets('the message about the account wins over the clock and other '
+        'reasons', (tester) async {
+      final container = await openShoppingListTab(tester);
+
+      await receive(tester, container, [
+        rejection('invalid'),
+        rejection('clockAhead'),
+        rejection('accountMayNotWrite'),
+      ]);
+
+      expect(find.text(unappliedChanges.accountMayNotWrite), findsOneWidget);
+      expect(find.text(unappliedChanges.clockAhead), findsNothing);
+      expect(find.text(unappliedChanges.general), findsNothing);
+      expect(await storedNoticeIds(tester, container), isEmpty);
+    });
+
+    for (final (otherReason, expectedMessage, actionMatcher) in [
+      ('invalid', unappliedChanges.general, findsNothing),
+      ('clockAhead', unappliedChanges.clockAhead, findsOneWidget),
+    ]) {
+      testWidgets('once the account may write again, a rejection because of it '
+          'and one as $otherReason show the message without it', (
+        tester,
+      ) async {
+        final container = await openShoppingListTab(tester);
+        await storeAccountStatus(tester, container, readOnlyStatus);
+        await changeLifecycleStates(tester, [
+          AppLifecycleState.inactive,
+          AppLifecycleState.hidden,
+          AppLifecycleState.paused,
+        ]);
+        await receive(tester, container, [
+          rejection('accountMayNotWrite'),
+          rejection(otherReason),
+        ]);
+        await storeAccountStatus(tester, container, subscriptionStatus);
+
+        await changeLifecycleStates(tester, [
+          AppLifecycleState.hidden,
+          AppLifecycleState.inactive,
+          AppLifecycleState.resumed,
+        ]);
+        await settleShoppingWrite(tester);
+
+        expect(find.text(expectedMessage), findsOneWidget);
+        expect(find.text(unappliedChanges.accountMayNotWrite), findsNothing);
+        expect(find.text(unappliedChanges.more), actionMatcher);
+        expect(await storedNoticeIds(tester, container), isEmpty);
+      });
+    }
+
+    testWidgets('a rejection that arrives together with the loss of the right '
+        'shows the message about the account', (tester) async {
+      final container = await openShoppingListTabWithItems(
+        tester,
+        openNames: ['Joghurt'],
+        checkedNames: [],
+      );
+      await storeAccountStatus(tester, container, subscriptionStatus);
+
+      await syncRejectingAll(tester, container);
+
+      expect(find.text(unappliedChanges.accountMayNotWrite), findsOneWidget);
+      expect(find.text(unappliedChanges.more), findsOneWidget);
+    });
+
+    testWidgets('the message about the account arriving under an open sheet '
+        'waits until it closes', (tester) async {
+      final container = await openEditorOfJoghurt(tester);
+
+      await receive(tester, container, [rejection('accountMayNotWrite')]);
+
+      expect(find.byType(SnackBar), findsNothing);
+      expect(await storedNoticeIds(tester, container), hasLength(1));
+
+      await closeSheet(tester);
+
+      expect(find.text(unappliedChanges.accountMayNotWrite), findsOneWidget);
+      expect(await storedNoticeIds(tester, container), isEmpty);
+    });
+
+    testWidgets('the message about the account waits for a dialog that opens '
+        'while the app reads the status', (tester) async {
+      final container = await openShoppingListTab(tester);
+      final database = container.read(appDatabaseProvider);
+      await changeLifecycleStates(tester, [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+      ]);
+      await receive(tester, container, [rejection('accountMayNotWrite')]);
+      final reading = Completer<void>();
+      late final Future<void> blockedDatabase;
+      await tester.runAsync(() async {
+        final blocked = Completer<void>();
+        blockedDatabase = database.transaction(() async {
+          await database.select(database.syncNotices).get();
+          blocked.complete();
+          await reading.future;
+        });
+        await blocked.future;
+      });
+      await changeLifecycleStates(tester, [
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]);
+      await settleShoppingWrite(tester);
+      expect(find.byType(SnackBar), findsNothing);
+      unawaited(
+        showMessageDialog(
+          tester.element(find.byType(ShoppingListScreen)),
+          icon: Icons.info,
+          title: 'Title',
+          message: 'Message',
+          confirmLabel: 'Confirm',
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.runAsync(() {
+        reading.complete();
+        return blockedDatabase;
+      });
+      await settleShoppingWrite(tester);
+
+      expect(find.byType(SnackBar), findsNothing);
+      expect(await storedNoticeIds(tester, container), hasLength(1));
+
+      await tester.tap(find.text('Confirm'));
+      await settleShoppingWrite(tester);
+
+      expect(find.text(unappliedChanges.accountMayNotWrite), findsOneWidget);
+      expect(await storedNoticeIds(tester, container), isEmpty);
     });
 
     testWidgets('removed lists and rejected changes follow each other as two '

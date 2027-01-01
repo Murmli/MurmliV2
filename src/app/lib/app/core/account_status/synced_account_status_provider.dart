@@ -15,13 +15,30 @@ Stream<SyncedAccountStatus?> syncedAccountStatus(Ref ref) {
   final accountId = ref.watch(signedInAccountProvider)?.id;
   return accountId == null
       ? Stream.value(null)
-      : syncedAccountStatusOf(
+      : _syncedStatusOf(
           ref.watch(appDatabaseProvider),
           accountId,
         ).watchSingleOrNull();
 }
 
-Selectable<SyncedAccountStatus> syncedAccountStatusOf(
+/// The status stored right now, `null` while it is unknown. For callers that
+/// react to another change of the same sync round, which can arrive before
+/// [syncedAccountStatusProvider] has the new status.
+Future<AccountStatus?> readStoredAccountStatus(
+  ProviderContainer container,
+) async {
+  final accountId = container.read(signedInAccountProvider)?.id;
+  if (accountId == null) {
+    return null;
+  }
+  final stored = await _syncedStatusOf(
+    container.read(appDatabaseProvider),
+    accountId,
+  ).getSingleOrNull();
+  return stored?.status;
+}
+
+Selectable<SyncedAccountStatus> _syncedStatusOf(
   AppDatabase database,
   String accountId,
 ) {

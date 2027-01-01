@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:talker/talker.dart';
 
 import '../../database/app_database.dart';
+import '../data_types/sync_command_kind.dart';
 import '../data_types/sync_data_type.dart';
 import '../protocol/sync_response.dart';
 import '../protocol/sync_server_settings.dart';
@@ -54,8 +55,13 @@ class SyncResponseApplier {
       return (runAgainImmediately: false, problems: const <String>[]);
     }
     final problems = <String>[];
+    final rejectedScopeIds = await _removeScopesTheAccountMayNotCreate(
+      response,
+      sentCommands,
+      arrival,
+    );
     // Before the missing scopes: a notice takes its label from their rows.
-    await _removeScopes(response, arrival);
+    await _removeScopes(response, arrival, handledScopeIds: rejectedScopeIds);
     if (response.coversAllScopes) {
       await _removeScopesMissingFrom(response);
     }
@@ -109,23 +115,82 @@ class SyncResponseApplier {
     }
   }
 
-  Future<void> _removeScopes(SyncResponse response, DateTime arrival) async {
+  /// Removes the scopes whose creation the server rejected because the account
+  /// may not write and returns their ids. Has to run before the other
+  /// removals, which drop the commands of a scope without their reason.
+  Future<Set<String>> _removeScopesTheAccountMayNotCreate(
+    SyncResponse response,
+    List<SyncCommand> sentCommands,
+    DateTime arrival,
+  ) async {
+    final removedScopeIds = {
+      for (final removedScope in response.removedScopes) removedScope.scopeId,
+    };
+    final presentScopeIds = {
+      for (final block in response.scopes) block.scopeId,
+    };
+    final rejectedScopeIds = <String>{};
+    for (final (index, result) in response.results.indexed) {
+      final command = sentCommands[index];
+      final scopeId = command.scopeId;
+      final isRemoved =
+          removedScopeIds.contains(scopeId) ||
+          (response.coversAllScopes && !presentScopeIds.contains(scopeId));
+      if (!isRemoved ||
+          !_createsScope(command) ||
+          _decisionOf(result) !=
+              (
+                status: SyncResultStatus.rejected,
+                reason: SyncRejectionReason.accountMayNotWrite,
+              )) {
+        continue;
+      }
+      final label = await _removeScopeWithCommands(scopeId);
+      // Nobody else took the scope away, the notice explains its end.
+      scopesRemovedByOwnAccount.add(scopeId);
+      rejectedScopeIds.add(scopeId);
+      await _addRejectionNotice(
+        command,
+        SyncRejectionReason.accountMayNotWrite,
+        arrival,
+        label: label,
+      );
+    }
+    return rejectedScopeIds;
+  }
+
+  bool _createsScope(SyncCommand command) =>
+      command.kind == SyncCommandKind.create.name &&
+      local.dataTypeNamed(command.dataType)?.rootScopeKind != null;
+
+  /// Returns the label the scope had.
+  Future<String?> _removeScopeWithCommands(String scopeId) async {
+    final scope = await (_database.select(
+      _database.syncScopes,
+    )..where((scope) => scope.scopeId.equals(scopeId))).getSingleOrNull();
+    final label = switch (scope) {
+      final scope? =>
+        await local.rootDataTypeOf(scope.kind)?.scopeLabel(_database, scopeId),
+      null => null,
+    };
+    await local.removeScope(scopeId);
+    await (_database.delete(
+      _database.syncCommands,
+    )..where((command) => command.scopeId.equals(scopeId))).go();
+    return label;
+  }
+
+  Future<void> _removeScopes(
+    SyncResponse response,
+    DateTime arrival, {
+    required Set<String> handledScopeIds,
+  }) async {
     for (final removedScope in response.removedScopes) {
       final scopeId = removedScope.scopeId;
-      final scope = await (_database.select(
-        _database.syncScopes,
-      )..where((scope) => scope.scopeId.equals(scopeId))).getSingleOrNull();
-      final label = switch (scope) {
-        final scope? =>
-          await local
-              .rootDataTypeOf(scope.kind)
-              ?.scopeLabel(_database, scopeId),
-        null => null,
-      };
-      await local.removeScope(scopeId);
-      await (_database.delete(
-        _database.syncCommands,
-      )..where((command) => command.scopeId.equals(scopeId))).go();
+      if (handledScopeIds.contains(scopeId)) {
+        continue;
+      }
+      final label = await _removeScopeWithCommands(scopeId);
       if (removedScope.removedByOwnAccount) {
         scopesRemovedByOwnAccount.add(scopeId);
       } else {
@@ -251,13 +316,7 @@ class SyncResponseApplier {
     var parkedCommand = false;
     for (final (index, result) in results.indexed) {
       final command = sentCommands[index];
-      final original = result.original;
-      final (
-        status,
-        reason,
-      ) = result.status == SyncResultStatus.alreadyProcessed
-          ? (original!.status, original.reason)
-          : (result.status, result.reason);
+      final (:status, :reason) = _decisionOf(result);
       switch (status) {
         case SyncResultStatus.applied || SyncResultStatus.ignored:
           removedCommand |= await local.deleteCommand(command.id);
@@ -270,15 +329,7 @@ class SyncResponseApplier {
           await local.deleteCommand(command.id);
           removedCommand = true;
           if (!takenOver) {
-            await local.addNotice(
-              SyncNoticeKind.rejectedCommand,
-              scopeId: command.scopeId,
-              createdAt: arrival,
-              dataType: command.dataType,
-              recordId: command.recordId,
-              commandKind: command.kind,
-              reason: rejectionReason.name,
-            );
+            await _addRejectionNotice(command, rejectionReason, arrival);
           }
         case SyncResultStatus.failed:
           if (await _parkAfterRepeatedFailure(command.id, arrival)) {
@@ -291,6 +342,22 @@ class SyncResponseApplier {
     }
     return (removedCommand: removedCommand, parkedCommand: parkedCommand);
   }
+
+  Future<void> _addRejectionNotice(
+    SyncCommand command,
+    SyncRejectionReason reason,
+    DateTime arrival, {
+    String? label,
+  }) => local.addNotice(
+    SyncNoticeKind.rejectedCommand,
+    scopeId: command.scopeId,
+    createdAt: arrival,
+    dataType: command.dataType,
+    recordId: command.recordId,
+    commandKind: command.kind,
+    reason: reason.name,
+    label: label,
+  );
 
   Future<bool> _takeOverRejection(
     SyncCommand command,
@@ -331,3 +398,16 @@ class SyncResponseApplier {
     return false;
   }
 }
+
+({SyncResultStatus status, SyncRejectionReason? reason}) _decisionOf(
+  SyncCommandResult result,
+) => switch (result) {
+  SyncCommandResult(
+    status: SyncResultStatus.alreadyProcessed,
+    original: SyncOriginalResult(:final status, :final reason),
+  ) ||
+  SyncCommandResult(
+    :final status,
+    :final reason,
+  ) => (status: status, reason: reason),
+};

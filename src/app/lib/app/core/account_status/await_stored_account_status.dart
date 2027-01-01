@@ -2,9 +2,6 @@ import 'dart:async';
 
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-import '../authentication/signed_in_account_provider.dart';
-import '../database/app_database_provider.dart';
-import 'account_status.dart';
 import 'current_account_status_provider.dart';
 import 'synced_account_status_provider.dart';
 
@@ -22,7 +19,7 @@ Future<void> awaitStoredAccountStatus(ProviderContainer container) async {
     }
   });
   Future<void> follow() async {
-    while (await _readStored(container) !=
+    while (await readStoredAccountStatus(container) !=
         container.read(currentAccountStatusProvider)) {
       await change.future;
       change = Completer();
@@ -34,16 +31,4 @@ Future<void> awaitStoredAccountStatus(ProviderContainer container) async {
   } finally {
     subscription.close();
   }
-}
-
-Future<AccountStatus?> _readStored(ProviderContainer container) async {
-  final accountId = container.read(signedInAccountProvider)?.id;
-  if (accountId == null) {
-    return null;
-  }
-  final synced = await syncedAccountStatusOf(
-    container.read(appDatabaseProvider),
-    accountId,
-  ).getSingleOrNull();
-  return synced?.status;
 }

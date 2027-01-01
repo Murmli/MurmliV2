@@ -9,6 +9,7 @@ class PendingSyncNotices with PendingSyncNoticesMappable {
     this.removedListNames = const [],
     this.unappliedChangeNoticeIds = const [],
     this.isClockAhead = false,
+    this.isRejectedForAccount = false,
   });
 
   final List<int> removedListNoticeIds;
@@ -21,4 +22,8 @@ class PendingSyncNotices with PendingSyncNoticesMappable {
   /// Whether at least one change was not applied because the clock of the
   /// device is ahead.
   final bool isClockAhead;
+
+  /// Whether the server rejected at least one change because the account may
+  /// not write.
+  final bool isRejectedForAccount;
 }
