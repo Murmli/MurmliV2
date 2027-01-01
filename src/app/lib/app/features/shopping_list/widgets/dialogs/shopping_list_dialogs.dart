@@ -1,6 +1,8 @@
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../credits/models/restriction/restricted_action.dart';
+import '../../../credits/widgets/restriction/show_account_restriction.dart';
 import '../../models/screen/cleanup_preview.dart';
 import '../../models/screen/shopping_list_screen_state.dart';
 import '../../providers/items/shopping_item_actions_provider.dart';
@@ -15,6 +17,9 @@ Future<void> openCreateShoppingListDialog(
   BuildContext context,
   WidgetRef ref,
 ) async {
+  if (!ensureAccountMay(ref, RestrictedAction.write)) {
+    return;
+  }
   final report = shoppingWriteReporter(context);
   final openedList = ref.read(openedShoppingListProvider.notifier);
   final name = await showShoppingListNameDialog(
@@ -33,7 +38,7 @@ Future<void> confirmShoppingListCleanup(
   ShoppingListScreenOpened state,
 ) async {
   final preview = buildCleanupPreview(state);
-  if (preview == null) {
+  if (preview == null || !ensureAccountMay(ref, RestrictedAction.write)) {
     return;
   }
   final report = shoppingWriteReporter(context);
@@ -55,6 +60,9 @@ Future<void> openRenameShoppingListDialog(
   required String currentName,
   RouteSettings? routeSettings,
 }) async {
+  if (!ensureAccountMay(ref, RestrictedAction.write)) {
+    return;
+  }
   final report = shoppingWriteReporter(context);
   final actions = ref.read(shoppingListActionsProvider);
   final name = await showShoppingListNameDialog(

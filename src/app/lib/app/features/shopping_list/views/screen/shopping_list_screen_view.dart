@@ -22,6 +22,7 @@ class ShoppingListScreenView extends StatelessWidget {
     required this.onToggleCheckedSection,
     required this.onClearChecked,
     required this.onRefresh,
+    this.onLockedEntryTap,
     this.people = const {},
     this.waitingItemIds = const {},
     this.scrollController,
@@ -46,6 +47,9 @@ class ShoppingListScreenView extends StatelessWidget {
   final VoidCallback onClearChecked;
   final RefreshCallback onRefresh;
 
+  /// Locks the entry field while set.
+  final VoidCallback? onLockedEntryTap;
+
   /// The people of a shared list by member id, empty for any other list.
   final Map<String, ShoppingListMember> people;
 
@@ -69,6 +73,7 @@ class ShoppingListScreenView extends StatelessWidget {
       state: opened,
       entryPlaceholder: entryPlaceholder,
       onSubmitEntry: onSubmitEntry,
+      onLockedEntryTap: onLockedEntryTap,
       itemActions: itemActions,
       onToggleCategory: onToggleCategory,
       onToggleCheckedSection: onToggleCheckedSection,

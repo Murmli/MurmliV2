@@ -55,12 +55,14 @@ const unknownReasonStatus = AccountStatus(
 );
 
 /// Replaces the synced status of an app that has completed its first sync and
-/// keeps the rights awake like the start of the app.
+/// keeps the rights awake like the start of the app. With [settle] false only
+/// one frame passes, so holds and messages keep their remaining time.
 Future<void> storeAccountStatus(
   WidgetTester tester,
   ProviderContainer container,
-  AccountStatus status,
-) async {
+  AccountStatus status, {
+  bool settle = true,
+}) async {
   container.listen(accountRightsProvider, (_, _) {});
   final database = container.read(appDatabaseProvider);
   await tester.runAsync(
@@ -77,5 +79,9 @@ Future<void> storeAccountStatus(
           ),
         ),
   );
-  await tester.pumpAndSettle();
+  if (settle) {
+    await tester.pumpAndSettle();
+  } else {
+    await tester.pump();
+  }
 }

@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:murmli_widgetbook/support/shopping_list/sample_items.dart';
 import 'package:murmli_widgetbook/support/shopping_list/sample_lists.dart';
 import 'package:murmli_widgetbook/support/shopping_list/shopping_list_demo.dart';
+import 'package:widgetbook/widgetbook.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
 @widgetbook.UseCase(
@@ -34,6 +35,7 @@ Widget defaultShoppingListOpenedView(BuildContext context) {
     state: state,
     entryPlaceholder: context.t.shoppingList.entry.examples.first,
     onSubmitEntry: (_) {},
+    onLockedEntryTap: context.knobs.boolean(label: 'Locked') ? () {} : null,
     itemActions: inertItemActions,
     onToggleCategory: (_) {},
     onToggleCheckedSection: () {},

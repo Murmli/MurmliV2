@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../i18n/strings.g.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../ui_kit/components/sheets/bottom_sheet_frame.dart';
+import '../../../credits/models/restriction/restricted_action.dart';
+import '../../../credits/widgets/restriction/show_account_restriction.dart';
 import '../../models/screen/shopping_list_screen_state.dart';
 import '../../models/writing/shopping_write_result.dart';
 import '../../providers/items/shopping_sample_items_provider.dart';
@@ -112,12 +114,18 @@ Future<AsyncCallback?> _showListMenu(
             onAddSampleItems: () => close(
               () => _writeSampleItems(
                 context,
+                ref,
                 state.listId,
                 sampleItems.addSamples,
               ),
             ),
             onFillList: () => close(
-              () => _writeSampleItems(context, state.listId, sampleItems.fill),
+              () => _writeSampleItems(
+                context,
+                ref,
+                state.listId,
+                sampleItems.fill,
+              ),
             ),
           ),
   ),
@@ -139,10 +147,14 @@ Future<AsyncCallback?> _showStubMenu(
 
 Future<void> _writeSampleItems(
   BuildContext context,
+  WidgetRef ref,
   String listId,
   Future<ShoppingWriteResult> Function(String listId, Translations translations)
   write,
 ) async {
+  if (!ensureAccountMay(ref, RestrictedAction.write)) {
+    return;
+  }
   final report = shoppingWriteReporter(context);
   final translations = context.t;
   report(await write(listId, translations));

@@ -2,6 +2,7 @@ import 'package:app/app/features/shopping_list/models/categories/market_category
 import 'package:app/app/features/shopping_list/views/order/shopping_category_order_row.dart';
 import 'package:app/app/features/shopping_list/views/order/shopping_category_order_view.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:widgetbook/widgetbook.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
 const _middleRowIndex = 10;
@@ -70,10 +71,14 @@ class _OrderDemoState extends State<_OrderDemo> {
   late List<MarketCategory> _order = widget.initialOrder;
 
   @override
-  Widget build(BuildContext context) => ShoppingCategoryOrderView(
-    order: _order,
-    onOrderChanged: (order) => setState(() => _order = order),
-    onResetOrder: () => setState(() => _order = MarketCategory.values),
-    onBack: () {},
-  );
+  Widget build(BuildContext context) {
+    final isLocked = context.knobs.boolean(label: 'Locked');
+    return ShoppingCategoryOrderView(
+      order: _order,
+      onOrderChanged: (order) => setState(() => _order = order),
+      onResetOrder: () => setState(() => _order = MarketCategory.values),
+      onBack: () {},
+      ensureMayChange: () => !isLocked,
+    );
+  }
 }

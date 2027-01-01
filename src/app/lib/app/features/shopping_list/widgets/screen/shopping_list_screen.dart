@@ -5,11 +5,14 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../i18n/strings.g.dart';
+import '../../../../core/account_status/account_rights_provider.dart';
 import '../../../../core/network/network_available_provider.dart';
 import '../../../../core/sync/sync_scheduler.dart';
 import '../../../../ui_kit/foundations/app_haptics.dart';
 import '../../../../ui_kit/hooks/use_restartable_delay.dart';
+import '../../../credits/models/restriction/restricted_action.dart';
 import '../../../credits/providers/credits_provider.dart';
+import '../../../credits/widgets/restriction/show_account_restriction.dart';
 import '../../models/items/shopping_item.dart';
 import '../../models/screen/shopping_list_screen_state.dart';
 import '../../models/sharing/members/shopping_list_member.dart';
@@ -69,6 +72,9 @@ class ShoppingListScreen extends HookConsumerWidget {
       ),
       _ => const <String>{},
     };
+    final mayWrite = ref.watch(
+      accountRightsProvider.select((rights) => rights.mayWrite),
+    );
     final messenger = ScaffoldMessenger.of(context);
     final translations = context.t;
     final actions = ref.watch(shoppingItemActionsProvider);
@@ -123,9 +129,13 @@ class ShoppingListScreen extends HookConsumerWidget {
       }
       try {
         // The list may not have rebuilt yet after a check this screen holds.
-        final isChecked =
-            item.checked ||
-            ref.read(heldCheckedItemsProvider).containsKey(item.id);
+        final isCheckHeld = ref
+            .read(heldCheckedItemsProvider)
+            .containsKey(item.id);
+        if (!isCheckHeld && !ensureAccountMay(ref, RestrictedAction.write)) {
+          return;
+        }
+        final isChecked = item.checked || isCheckHeld;
         final checksLastOpenItem =
             !isChecked &&
             state is ShoppingListScreenOpened &&
@@ -152,6 +162,9 @@ class ShoppingListScreen extends HookConsumerWidget {
           unawaited(_submitEntry(ref, messenger, translations, listId, text));
         }
       },
+      onLockedEntryTap: mayWrite
+          ? null
+          : () => ensureAccountMay(ref, RestrictedAction.write),
       itemActions: (
         onToggleChecked: (item) => unawaited(toggleChecked(item)),
         onOpenMenu: (item) {

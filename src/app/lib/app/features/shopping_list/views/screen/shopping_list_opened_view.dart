@@ -31,6 +31,7 @@ class ShoppingListOpenedView extends HookWidget {
     required this.onToggleCheckedSection,
     required this.onClearChecked,
     required this.onRefresh,
+    this.onLockedEntryTap,
     this.people = const {},
     this.waitingItemIds = const {},
     this.scrollController,
@@ -49,6 +50,9 @@ class ShoppingListOpenedView extends HookWidget {
   final VoidCallback onToggleCheckedSection;
   final VoidCallback onClearChecked;
   final RefreshCallback onRefresh;
+
+  /// Locks the entry field while set.
+  final VoidCallback? onLockedEntryTap;
 
   /// The people of a shared list by member id, empty for any other list.
   final Map<String, ShoppingListMember> people;
@@ -101,6 +105,7 @@ class ShoppingListOpenedView extends HookWidget {
               child: ShoppingEntryField(
                 placeholder: entryPlaceholder,
                 onSubmitted: onSubmitEntry,
+                onLockedTap: onLockedEntryTap,
               ),
             ),
           ),

@@ -9,12 +9,16 @@ class ShoppingEntryField extends StatelessWidget {
     required this.placeholder,
     required this.onSubmitted,
     this.initialText = '',
+    this.onLockedTap,
     super.key,
   });
 
   final String placeholder;
   final ValueChanged<String> onSubmitted;
   final String initialText;
+
+  /// Locks the field while set.
+  final VoidCallback? onLockedTap;
 
   @override
   Widget build(BuildContext context) {
@@ -29,6 +33,7 @@ class ShoppingEntryField extends StatelessWidget {
       maxLength: maxItemNameLength,
       initialText: initialText,
       onSubmitted: onSubmitted,
+      onLockedTap: onLockedTap,
     );
   }
 }
