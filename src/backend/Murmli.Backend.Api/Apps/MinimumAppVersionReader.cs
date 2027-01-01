@@ -26,7 +26,7 @@ internal sealed partial class MinimumAppVersionReader(
     // Null while the minimum versions cannot be read
     public async Task<bool?> IsSupportedAsync(AppRelease release) =>
         await GetLoad().MinimumVersions is { } minimumVersions
-            ? !(minimumVersions.TryGetValue(release.Platform.Key, out var minimumVersion) && release.Version.IsOlderThan(minimumVersion))
+            ? !(minimumVersions.TryGetValue(release.Platform.Key, out var minimumVersion) && release.Version < minimumVersion)
             : null;
 
     // One load for all waiting requests, so neither an anonymous caller nor a disturbance costs a query per request
@@ -48,7 +48,7 @@ internal sealed partial class MinimumAppVersionReader(
         load.MinimumVersions.IsCompletedSuccessfully
         && timeProvider.GetElapsedTime(load.Timestamp) >= (load.MinimumVersions.Result is null ? FailureCacheDuration : CacheDuration);
 
-    private async Task<IReadOnlyDictionary<string, AppVersion>?> LoadAsync()
+    private async Task<IReadOnlyDictionary<string, Version>?> LoadAsync()
     {
         try
         {
@@ -62,7 +62,7 @@ internal sealed partial class MinimumAppVersionReader(
         }
     }
 
-    private async Task<IReadOnlyDictionary<string, AppVersion>> ReadAsync()
+    private async Task<IReadOnlyDictionary<string, Version>> ReadAsync()
     {
         using var timeout = new CancellationTokenSource(LoadTimeout, timeProvider);
         await using var scope = scopeFactory.CreateAsyncScope();
@@ -77,5 +77,5 @@ internal sealed partial class MinimumAppVersionReader(
             );
     }
 
-    private sealed record Load(long Timestamp, Task<IReadOnlyDictionary<string, AppVersion>?> MinimumVersions);
+    private sealed record Load(long Timestamp, Task<IReadOnlyDictionary<string, Version>?> MinimumVersions);
 }
