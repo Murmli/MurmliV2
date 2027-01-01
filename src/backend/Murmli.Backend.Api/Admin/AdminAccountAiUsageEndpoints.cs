@@ -22,8 +22,8 @@ internal static class AdminAccountAiUsageEndpoints
 
         var usage = await report.CreateAsync(accountId, period.From, period.To, cancellationToken);
         // Only after the count, otherwise an account deleted in between looks as if it had never used the AI
-        return await reader.FindAsync(accountId, cancellationToken) is null
-            ? AdminAccountEndpoints.AccountMissing(accountId, AdminAccountEndpoints.GetOwnAccountId(httpContext))
-            : TypedResults.Ok(usage);
+        return await reader.ExistsAsync(accountId, cancellationToken)
+            ? TypedResults.Ok(usage)
+            : AdminAccountEndpoints.AccountMissing(accountId, AdminAccountEndpoints.GetOwnAccountId(httpContext));
     }
 }
