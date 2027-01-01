@@ -15,13 +15,13 @@ Stream<SyncedAccountStatus?> syncedAccountStatus(Ref ref) {
   final accountId = ref.watch(signedInAccountProvider)?.id;
   return accountId == null
       ? Stream.value(null)
-      : _syncedStatusOf(
+      : syncedAccountStatusOf(
           ref.watch(appDatabaseProvider),
           accountId,
         ).watchSingleOrNull();
 }
 
-Selectable<SyncedAccountStatus> _syncedStatusOf(
+Selectable<SyncedAccountStatus> syncedAccountStatusOf(
   AppDatabase database,
   String accountId,
 ) {

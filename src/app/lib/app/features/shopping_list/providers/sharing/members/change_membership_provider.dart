@@ -4,6 +4,8 @@ import 'package:hooks_riverpod/hooks_riverpod.dart'
     show ProviderListenableSelect;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../../../../../core/account_status/account_rights_provider.dart';
+import '../../../../../core/account_status/await_stored_account_status.dart';
 import '../../../../../core/api/api_client_provider.dart';
 import '../../../../../core/api/problems/api_failure.dart';
 import '../../../../../core/api/requests/api_request_result.dart';
@@ -129,6 +131,9 @@ class ChangeMembership extends _$ChangeMembership {
     if (isDone) {
       await round;
       await _finish();
+    } else if (end == MembershipChangeEnd.mayNotTakeOver) {
+      await round;
+      await _explainRefusal();
     } else if (end != null) {
       state = MembershipChangeEnded(end);
     } else if (result case ApiRequestFailed(:final failure)) {
@@ -161,6 +166,19 @@ class ChangeMembership extends _$ChangeMembership {
       _operationId = newUuid();
     }
     return result;
+  }
+
+  Future<void> _explainRefusal() async {
+    if (!_isCurrent) {
+      return;
+    }
+    await awaitStoredAccountStatus(ref.container);
+    if (!_isCurrent) {
+      return;
+    }
+    state = ref.read(accountRightsProvider).mayTakeOverOwnership
+        ? const MembershipChangeEnded(MembershipChangeEnd.mayNotTakeOver)
+        : const MembershipChangeRestricted();
   }
 
   /// The round after leaving normally takes the list away, and this dialog

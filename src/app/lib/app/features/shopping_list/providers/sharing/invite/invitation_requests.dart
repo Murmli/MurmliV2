@@ -4,7 +4,6 @@ import 'package:dio/dio.dart';
 import '../../../../../core/api/problems/api_failure.dart';
 import '../../../../../core/api/requests/api_request_result.dart';
 import '../../../../../core/api/requests/send_api_request.dart';
-import '../../../../../core/sync/sync_scheduler.dart';
 import '../../../models/sharing/invite/invite_failure.dart';
 import '../../../models/sharing/invite/open_invitation.dart';
 import '../../../models/sharing/invite/remembered_invitation.dart';
@@ -32,16 +31,18 @@ class InvitationRequests {
   const InvitationRequests({
     required this.listId,
     required this.apiClient,
-    required this.syncScheduler,
     required this.clock,
     required this.isCurrent,
+    required this.mayCreate,
+    required this.runRound,
   });
 
   final String listId;
   final Dio apiClient;
-  final SyncScheduler syncScheduler;
   final Clock clock;
   final bool Function() isCurrent;
+  final bool Function() mayCreate;
+  final Future<void> Function() runRound;
 
   String get _path => '/v1/scopes/$listId/invitations';
 
@@ -76,8 +77,8 @@ class InvitationRequests {
     if (result
         case ApiRequestFailed(failure: ApiRejection(type: 'scope-not-found'))
         when isCurrent()) {
-      await syncScheduler.syncNow();
-      if (isCurrent()) {
+      await runRound();
+      if (isCurrent() && (step != InviteStep.create || mayCreate())) {
         result = await sendApiRequest(apiClient, path, method: method);
       }
     }

@@ -1,8 +1,13 @@
 import 'dart:async';
 
+import 'package:app/app/core/account_status/account_rights_provider.dart';
+import 'package:app/app/core/account_status/account_status.dart';
+import 'package:app/app/core/account_status/account_status_data_type.dart';
 import 'package:app/app/core/authentication/signed_in_account_provider.dart';
 import 'package:app/app/core/lifecycle/app_foreground_provider.dart';
 import 'package:app/app/core/logging/talker_provider.dart';
+import 'package:app/app/core/sharing/text_sharer_provider.dart';
+import 'package:app/app/core/sync/sync_scheduler.dart';
 import 'package:app/app/features/shopping_list/models/sharing/invite/invite_failure.dart';
 import 'package:app/app/features/shopping_list/models/sharing/invite/invite_state.dart';
 import 'package:app/app/features/shopping_list/models/sharing/invite/remembered_invitation.dart';
@@ -16,6 +21,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
+import '../../../../../../helpers/account_statuses.dart';
 import '../../../../../../helpers/authentication.dart';
 import '../../../../../../helpers/shopping_list/invitations.dart';
 import '../../../../../core/sync/sync_test_setup.dart';
@@ -29,16 +35,26 @@ void main() {
   late ProviderContainer container;
   late FakeInvitationServer server;
   late _FailingRememberedInvitations rememberedInvitations;
+  late List<String> sharedTexts;
 
   setUp(() async {
     rememberedInvitations = _FailingRememberedInvitations();
+    sharedTexts = [];
     harness = await SyncTestHarness.start(
-      dataTypes: const [ShoppingListDataType(), ShoppingListItemDataType()],
+      dataTypes: const [
+        AccountStatusDataType(),
+        ShoppingListDataType(),
+        ShoppingListItemDataType(),
+      ],
       overrides: [
         rememberedInvitationsProvider.overrideWith(() => rememberedInvitations),
+        textSharerProvider.overrideWithValue((text, {origin}) async {
+          sharedTexts.add(text);
+          return true;
+        }),
       ],
     );
-    container = harness.container;
+    container = harness.container..listen(accountRightsProvider, (_, _) {});
     await harness.completeFirstRound(
       scopes: [listBlock(listId, 'Wocheneinkauf')],
     );
@@ -87,6 +103,21 @@ void main() {
     setForeground(isForeground: true);
     await settle();
   }
+
+  int roundCount() => server.countOf('/v1/sync');
+
+  void announceStatus(AccountStatus status) =>
+      server.accountStatus = (scopeId: personalScopeId, status: status);
+
+  Future<void> receiveStatus(AccountStatus status) async {
+    announceStatus(status);
+    await container.read(syncSchedulerProvider).syncNow();
+    await settle();
+  }
+
+  void addOlderInvitation() => server.invitationEnds['older'] = server.clock
+      .now()
+      .add(const Duration(minutes: 5));
 
   test('the remaining time follows the clock of the server, and the first one '
       'is the full validity', () async {
@@ -421,10 +452,6 @@ void main() {
       InviteFailureReason.unanswered,
     );
 
-    void addOlderInvitation() => server.invitationEnds['older'] = server.clock
-        .now()
-        .add(const Duration(minutes: 5));
-
     Future<ResponseBody> withoutAnswer(RequestOptions request) async =>
         throw DioException(
           requestOptions: request,
@@ -512,6 +539,250 @@ void main() {
       server.createInvitation = (_) async => problem(403, 'not-scope-owner');
 
       await open();
+
+      expect(listedCount(), 0);
+    });
+  });
+
+  group('an account that may not share', () {
+    test('creates nothing on opening, on the return or on request', () async {
+      await receiveStatus(onlyWritingStatus);
+
+      await open();
+      invite().create();
+      await returnToForeground();
+
+      expect(opened(), const InviteOpened());
+      expect(listedCount(), 2);
+      expect(createdCount(), 0);
+    });
+
+    test('revokes an open invitation without a new one', () async {
+      addOlderInvitation();
+      await receiveStatus(onlyWritingStatus);
+      await open();
+      expect(openIds(), ['older']);
+
+      invite().revoke('older');
+      await settle();
+      await returnToForeground();
+
+      expect(server.invitationEnds, isEmpty);
+      expect(openIds(), isEmpty);
+      expect(createdCount(), 0);
+    });
+
+    test('keeps the remembered invitation, does not show or send it, and '
+        'revoking forgets it', () async {
+      await close(await open());
+      await receiveStatus(onlyWritingStatus);
+
+      await open();
+      await invite().sendLink();
+
+      expect(opened().shownInvitationId, isNull);
+      expect(openIds(), ['invitation-1']);
+      expect(remembered(), isNotNull);
+      expect(sharedTexts, isEmpty);
+      invite().revoke('invitation-1');
+      await settle();
+      expect(remembered(), isNull);
+      expect(createdCount(), 1);
+    });
+
+    test('repeats only the loading of the open invitations', () async {
+      await receiveStatus(onlyWritingStatus);
+      addOlderInvitation();
+      final listInvitations = server.listInvitations;
+      server.listInvitations = (_) async => ResponseBody.fromString('', 503);
+      await open();
+
+      server.listInvitations = listInvitations;
+      invite().retry();
+      await settle();
+
+      expect(openIds(), ['older']);
+      expect(opened().failure, isNull);
+      expect(createdCount(), 0);
+    });
+  });
+
+  group('when the right to share goes while the sheet is open', () {
+    test('the shown invitation disappears but stays remembered, and with the '
+        'right back only the button creates one', () async {
+      await open();
+
+      await receiveStatus(onlyWritingStatus);
+
+      expect(opened().shownInvitationId, isNull);
+      expect(openIds(), ['invitation-1']);
+      expect(remembered(), isNotNull);
+
+      await receiveStatus(creditsStatus);
+      await returnToForeground();
+      expect(opened().shownInvitationId, isNull);
+      expect(createdCount(), 1);
+
+      invite().create();
+      await settle();
+      expect(createdCount(), 2);
+      expect(opened().shownInvitationId, 'invitation-2');
+    });
+
+    test('an invitation that expires then is not replaced, also not once the '
+        'right is back', () async {
+      await open();
+      await receiveStatus(onlyWritingStatus);
+      harness.now = harness.now.add(const Duration(hours: 1));
+
+      invite().expire('invitation-1');
+      await returnToForeground();
+      await receiveStatus(creditsStatus);
+      await returnToForeground();
+
+      expect(openIds(), isEmpty);
+      expect(remembered(), isNull);
+      expect(createdCount(), 1);
+    });
+
+    test('a failed creation gives way to the open invitations', () async {
+      addOlderInvitation();
+      server.createInvitation = (_) async =>
+          problem(409, 'invitation-limit-reached');
+      await open();
+      expect(opened().failure?.reason, InviteFailureReason.limitReached);
+
+      await receiveStatus(onlyWritingStatus);
+
+      expect(opened().failure, isNull);
+      expect(openIds(), ['older']);
+      expect(createdCount(), 1);
+    });
+
+    test('the failure of someone who no longer owns the list stays', () async {
+      server.createInvitation = (_) async => problem(403, 'not-scope-owner');
+      final sheet = await open();
+      const notOwner = InviteFailed(
+        InviteFailure(InviteStep.create, InviteFailureReason.notOwner),
+      );
+      expect(sheet.read(), notOwner);
+
+      await receiveStatus(onlyWritingStatus);
+
+      expect(container.read(accountRightsProvider).mayShare, isFalse);
+      expect(sheet.read(), notOwner);
+    });
+
+    test('an invitation already being created is listed, not shown', () async {
+      final gate = Completer<void>();
+      final createInvitation = server.createInvitation;
+      server.createInvitation = (request) async {
+        await gate.future;
+        return createInvitation(request);
+      };
+      await open();
+
+      await receiveStatus(onlyWritingStatus);
+      gate.complete();
+      await settle();
+
+      expect(opened().shownInvitationId, isNull);
+      expect(opened().isCreating, isFalse);
+      expect(openIds(), ['invitation-1']);
+      expect(createdCount(), 1);
+    });
+
+    test('with the round for an unknown list, no second attempt goes '
+        'out', () async {
+      server.createInvitation = (_) async {
+        announceStatus(onlyWritingStatus);
+        return problem(404, 'scope-not-found');
+      };
+
+      await open();
+
+      expect(createdCount(), 1);
+      expect(opened(), const InviteOpened());
+    });
+  });
+
+  group('after the server has refused to share', () {
+    setUp(() async {
+      container.read(syncSchedulerProvider);
+      await settle();
+      server
+        ..requests.clear()
+        ..createInvitation = (_) async => problem(403, 'account-may-not-share');
+    });
+
+    test('one round brings the status before the sheet tells anything, then '
+        'the open invitations follow', () async {
+      addOlderInvitation();
+      final gate = Completer<void>();
+      server.createInvitation = (_) async {
+        announceStatus(onlyWritingStatus);
+        server.syncGate = gate;
+        return problem(403, 'account-may-not-share');
+      };
+      final sheet = await open();
+      expect(sheet.read(), const InvitePreparing());
+
+      gate.complete();
+      await settle();
+
+      expect(opened().failure, isNull);
+      expect(openIds(), ['older']);
+      expect(container.read(accountRightsProvider).mayShare, isFalse);
+      expect(roundCount(), 1);
+      expect(createdCount(), 1);
+    });
+
+    test('the refusal stays the message when the status still allows '
+        'it', () async {
+      announceStatus(creditsStatus);
+
+      final sheet = await open();
+
+      expect(
+        sheet.read(),
+        const InviteFailed(
+          InviteFailure(InviteStep.create, InviteFailureReason.mayNotShare),
+        ),
+      );
+      expect(roundCount(), 1);
+    });
+
+    test('the refusal is the message at once while the server asks to '
+        'wait', () async {
+      server.createInvitation = (_) async {
+        server.requestedWait = const Duration(minutes: 5);
+        await container.read(syncSchedulerProvider).syncNow();
+        return problem(403, 'account-may-not-share');
+      };
+
+      final sheet = await open();
+
+      expect(
+        sheet.read(),
+        const InviteFailed(
+          InviteFailure(InviteStep.create, InviteFailureReason.mayNotShare),
+        ),
+      );
+      expect(roundCount(), 1);
+    });
+
+    test('nothing follows when the sheet closes during the round', () async {
+      final gate = Completer<void>();
+      server.createInvitation = (_) async {
+        announceStatus(onlyWritingStatus);
+        server.syncGate = gate;
+        return problem(403, 'account-may-not-share');
+      };
+      final sheet = await open();
+
+      await close(sheet);
+      gate.complete();
+      await settle();
 
       expect(listedCount(), 0);
     });

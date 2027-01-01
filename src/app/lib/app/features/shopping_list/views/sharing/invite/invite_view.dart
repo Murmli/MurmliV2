@@ -14,9 +14,17 @@ import 'invite_failure_text.dart';
 import 'open_invitations_section.dart';
 import 'shown_invitation.dart';
 
+/// Why the account may not share, and where that can change.
+typedef SharingRestriction = ({
+  String message,
+  String actionLabel,
+  VoidCallback onAction,
+});
+
 class InviteView extends StatelessWidget {
   const InviteView({
     required this.state,
+    required this.restriction,
     required this.qrCode,
     required this.fullValidity,
     required this.now,
@@ -29,6 +37,9 @@ class InviteView extends StatelessWidget {
   });
 
   final InviteState state;
+
+  /// Replaces the shown invitation and the button to create one.
+  final SharingRestriction? restriction;
 
   /// The code of the shown invitation.
   final QrCodeMatrix? qrCode;
@@ -50,19 +61,41 @@ class InviteView extends StatelessWidget {
     child: FilledButtonTheme(
       data: buildCompactFilledButtonTheme(context),
       child: switch (state) {
-        InvitePreparing() => const _Preparing(),
-        InviteFailed(:final failure) => _FailureNotice(
-          failure: failure,
-          onRetry: failure.reason.isRetryable ? onRetry : null,
+        InvitePreparing() => _restrictionNotice(context) ?? const _Preparing(),
+        InviteFailed(:final failure) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: AppSpacing.space16,
+          children: [
+            _FailureNotice(
+              failure: failure,
+              onRetry: failure.reason.isRetryable ? onRetry : null,
+            ),
+            if (failure.reason != InviteFailureReason.notOwner)
+              ?_restrictionNotice(context),
+          ],
         ),
         final InviteOpened opened => _buildOpened(context, opened),
       },
     ),
   );
 
+  Widget? _restrictionNotice(BuildContext context) => switch (restriction) {
+    (:final message, :final actionLabel, :final onAction) => InlineNotice(
+      tone: InlineNoticeTone.info,
+      icon: Symbols.card_membership_rounded,
+      title: context.t.shoppingList.sharing.invite.errors.mayNotShare.title,
+      message: message,
+      isLiveRegion: true,
+      actionLabel: actionLabel,
+      onAction: onAction,
+    ),
+    null => null,
+  };
+
   Widget _buildOpened(BuildContext context, InviteOpened opened) {
     final qrCode = this.qrCode;
     final failure = opened.failure;
+    final restrictionNotice = _restrictionNotice(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: AppSpacing.space16,
@@ -72,7 +105,9 @@ class InviteView extends StatelessWidget {
             failure: failure,
             onRetry: failure.step == InviteStep.load ? onRetry : null,
           ),
-        if (opened.shownInvitationId != null && qrCode != null)
+        if (restrictionNotice != null)
+          restrictionNotice
+        else if (opened.shownInvitationId != null && qrCode != null)
           ShownInvitation(
             qrCode: qrCode,
             remaining: opened.shownInvitation?.expiresAt.difference(now),

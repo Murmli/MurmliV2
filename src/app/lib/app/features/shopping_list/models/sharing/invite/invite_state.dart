@@ -29,6 +29,22 @@ sealed class InviteState with InviteStateMappable {
     _ => InviteFailed(failure),
   };
 
+  /// Leaves only what does not need the right to share.
+  InviteState withoutSharing() => switch (this) {
+    InviteOpened(:final failure) && final opened => opened.copyWith(
+      shownInvitationId: null,
+      isCreating: false,
+      failure: switch (failure?.step) {
+        InviteStep.create || InviteStep.share => null,
+        _ => failure,
+      },
+    ),
+    InviteFailed(failure: InviteFailure(step: InviteStep.create, :final reason))
+        when reason != InviteFailureReason.notOwner =>
+      const InviteOpened(),
+    _ => this,
+  };
+
   /// Lists the open invitations next to the failure, if there are any.
   InviteState withOpenInvitations(List<OpenInvitation> openInvitations) =>
       switch (this) {

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:app/app/core/account_status/account_status.dart';
 import 'package:app/app/core/api/problems/api_failure_reader.dart';
 import 'package:app/app/core/lifecycle/app_foreground_provider.dart';
 import 'package:app/app/features/shopping_list/providers/sharing/pending_invitation_provider.dart';
@@ -87,6 +88,13 @@ class FakeInvitationServer {
       _setOffer(_listIdOf(request), null);
   List<Object?>? scopes;
   List<Object?> removedScopes = const [];
+
+  /// What every sync tells about the account, in the personal scope with the
+  /// given id.
+  ({String scopeId, AccountStatus status})? accountStatus;
+
+  /// How long every sync asks the device to wait instead of answering.
+  Duration? requestedWait;
 
   /// The status of every sent command.
   String commandStatus = 'applied';
@@ -243,7 +251,16 @@ class FakeInvitationServer {
 
   Future<ResponseBody> _sync(RequestOptions request) async {
     await syncGate?.future;
-    return _syncAnswer(request);
+    return switch (requestedWait) {
+      null => _syncAnswer(request),
+      final wait => problem(
+        429,
+        'rate-limited',
+        headers: {
+          'retry-after': ['${wait.inSeconds}'],
+        },
+      ),
+    };
   }
 
   ResponseBody _syncAnswer(RequestOptions request) => switch (scopes) {
@@ -253,7 +270,16 @@ class FakeInvitationServer {
         for (final commandId in sentCommandIds(request.data as RequestBody))
           commandResult(commandId, commandStatus),
       ],
-      'scopes': scopes,
+      'scopes': [
+        ...scopes,
+        if (accountStatus case (:final scopeId, :final status))
+          scopeBlock(
+            scopeId,
+            records: [
+              {...accountStatusRecord(status), 'id': scopeId},
+            ],
+          ),
+      ],
       'removedScopes': removedScopes,
       'coversAllScopes': false,
       'token': 'token-${requests.length}',

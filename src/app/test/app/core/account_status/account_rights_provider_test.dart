@@ -4,14 +4,17 @@ import 'package:app/app/core/account_status/account_rights.dart';
 import 'package:app/app/core/account_status/account_rights_provider.dart';
 import 'package:app/app/core/account_status/account_status.dart';
 import 'package:app/app/core/account_status/account_status_data_type.dart';
+import 'package:app/app/core/account_status/await_stored_account_status.dart';
 import 'package:app/app/core/account_status/synced_account_status.dart';
 import 'package:app/app/core/account_status/synced_account_status_provider.dart';
 import 'package:app/app/core/authentication/account.dart';
 import 'package:app/app/core/authentication/signed_in_account_provider.dart';
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/misc.dart';
 
 import '../../../helpers/account_statuses.dart';
+import '../sync/live/sync_scheduler_test_setup.dart';
 import '../sync/sync_test_setup.dart';
 
 const _allRights = AccountRights(
@@ -147,4 +150,67 @@ void main() {
       expect(await readRights(), _allRights);
     },
   );
+
+  test('awaitStoredAccountStatus completes only once accountRights follow the '
+      'status that a round has stored', () async {
+    final statuses = StreamController<SyncedAccountStatus?>();
+    addTearDown(statuses.close);
+    await start(
+      overrides: [
+        syncedAccountStatusProvider.overrideWith((ref) => statuses.stream),
+      ],
+    );
+    void deliver(AccountStatus status) =>
+        statuses.add(SyncedAccountStatus(status: status, lastSyncedAt: null));
+    deliver(creditsStatus);
+    await harness.completeFirstRound(
+      records: [accountStatusRecord(readOnlyStatus)],
+    );
+    expect(await readRights(), _allRights);
+
+    var isDone = false;
+    unawaited(
+      awaitStoredAccountStatus(harness.container).then((_) => isDone = true),
+    );
+    await pumpEventQueue();
+    expect(isDone, isFalse);
+    deliver(subscriptionStatus);
+    await pumpEventQueue();
+    expect(isDone, isFalse);
+    deliver(readOnlyStatus);
+
+    expect(await readRights(), _noRights);
+    expect(isDone, isTrue);
+  });
+
+  test('awaitStoredAccountStatus gives up after five seconds when the stored '
+      'status never reaches the providers', () {
+    fakeAsync((async) {
+      settle(
+        async,
+        start(
+          overrides: [
+            syncedAccountStatusProvider.overrideWith(
+              (ref) => const Stream.empty(),
+            ),
+          ],
+        ),
+      );
+      settle(
+        async,
+        harness.completeFirstRound(
+          records: [accountStatusRecord(readOnlyStatus)],
+        ),
+      );
+      var isDone = false;
+      unawaited(
+        awaitStoredAccountStatus(harness.container).then((_) => isDone = true),
+      );
+
+      async.elapse(const Duration(milliseconds: 4999));
+      expect(isDone, isFalse);
+      async.elapse(const Duration(milliseconds: 1));
+      expect(isDone, isTrue);
+    });
+  });
 }
