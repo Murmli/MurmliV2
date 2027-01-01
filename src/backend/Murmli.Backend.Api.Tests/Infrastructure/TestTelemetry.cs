@@ -9,6 +9,8 @@ internal static class TestTelemetry
 {
     public const string UserIdProperty = "UserId";
 
+    private const string DatabaseCommandCategory = "Microsoft.EntityFrameworkCore.Database.Command";
+
     public static string CreateTraceParent(ActivityTraceId traceId) =>
         $"00-{traceId.ToHexString()}-{ActivitySpanId.CreateRandom().ToHexString()}-01";
 
@@ -69,6 +71,22 @@ internal static class TestTelemetry
 
     public static string Describe(KeyValuePair<string, object?> item) =>
         $"{item.Key}={Convert.ToString(item.Value, CultureInfo.InvariantCulture)}";
+
+    public static void AssertCarriesNone(
+        string[] sentinels,
+        IEnumerable<Activity> activities,
+        IEnumerable<MetricSnapshot> metricSnapshots,
+        IEnumerable<LogRecord> logRecords,
+        bool recordSensitiveData
+    )
+    {
+        // Recorded sensitive data puts the sentinels into the parameters of the statements that write them, nowhere else
+        var checkedLogRecords = logRecords.Where(logRecord => !recordSensitiveData || logRecord.CategoryName != DatabaseCommandCategory);
+        Assert.All(
+            [.. activities.Select(Describe), .. metricSnapshots.Select(Describe), .. checkedLogRecords.Select(Describe)],
+            text => Assert.All(sentinels, sentinel => Assert.DoesNotContain(sentinel, text, StringComparison.Ordinal))
+        );
+    }
 
     private static string DescribeValue(MetricType type, MetricPoint point) =>
         type switch

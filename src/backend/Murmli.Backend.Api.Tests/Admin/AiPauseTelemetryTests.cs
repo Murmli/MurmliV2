@@ -10,8 +10,6 @@ namespace Murmli.Backend.Api.Tests.Admin;
 [Collection<TelemetryCollection>]
 public class AiPauseTelemetryTests(PostgresFixture postgres)
 {
-    private const string DatabaseCommandCategory = "Microsoft.EntityFrameworkCore.Database.Command";
-
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -57,19 +55,8 @@ public class AiPauseTelemetryTests(PostgresFixture postgres)
             [true, false],
             logRecords.Where(logRecord => logRecord.EventId.Id == 5017).Select(logRecord => logRecord.Attributes!.ToDictionary()["IsPaused"])
         );
-        Assert.All(activities.Select(TestTelemetry.Describe), AssertCarriesNoSentinel);
-        Assert.All(metricSnapshots.Select(TestTelemetry.Describe), AssertCarriesNoSentinel);
         Assert.Contains(logRecords, logRecord => logRecord.Exception is not null);
         Assert.Equal(recordSensitiveData, logRecords.Any(logRecord => TestTelemetry.Describe(logRecord).Contains(reason, StringComparison.Ordinal)));
-        // Name and reason stand only in the parameters of the statements that write them
-        Assert.All(
-            logRecords
-                .Where(logRecord => !recordSensitiveData || logRecord.CategoryName != DatabaseCommandCategory)
-                .Select(TestTelemetry.Describe),
-            AssertCarriesNoSentinel
-        );
-
-        void AssertCarriesNoSentinel(string text) =>
-            Assert.All([reason, name], sentinel => Assert.DoesNotContain(sentinel, text, StringComparison.Ordinal));
+        TestTelemetry.AssertCarriesNone([reason, name], activities, metricSnapshots, logRecords, recordSensitiveData);
     }
 }

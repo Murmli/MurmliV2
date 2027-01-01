@@ -10,8 +10,6 @@ namespace Murmli.Backend.Api.Tests.Admin;
 [Collection<TelemetryCollection>]
 public class AdminAccountLockTelemetryTests(PostgresFixture postgres)
 {
-    private const string DatabaseCommandCategory = "Microsoft.EntityFrameworkCore.Database.Command";
-
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -65,19 +63,8 @@ public class AdminAccountLockTelemetryTests(PostgresFixture postgres)
         );
         Assert.All(requests, request => Assert.Null(request.GetTagItem("url.query")));
         Assert.All(requests, request => Assert.DoesNotContain(accountId.ToString(), TestTelemetry.Describe(request), StringComparison.OrdinalIgnoreCase));
-        Assert.All(activities.Select(TestTelemetry.Describe), AssertCarriesNoSentinel);
-        Assert.All(metricSnapshots.Select(TestTelemetry.Describe), AssertCarriesNoSentinel);
         Assert.Contains(logRecords, logRecord => logRecord.Exception is not null);
         Assert.Equal(recordSensitiveData, logRecords.Any(logRecord => TestTelemetry.Describe(logRecord).Contains(reason, StringComparison.Ordinal)));
-        // Names and reasons stand only in the parameters of the statements that write them
-        Assert.All(
-            logRecords
-                .Where(logRecord => !recordSensitiveData || logRecord.CategoryName != DatabaseCommandCategory)
-                .Select(TestTelemetry.Describe),
-            AssertCarriesNoSentinel
-        );
-
-        void AssertCarriesNoSentinel(string text) =>
-            Assert.All([reason, .. names], sentinel => Assert.DoesNotContain(sentinel, text, StringComparison.Ordinal));
+        TestTelemetry.AssertCarriesNone([reason, .. names], activities, metricSnapshots, logRecords, recordSensitiveData);
     }
 }
