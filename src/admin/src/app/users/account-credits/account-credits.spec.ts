@@ -36,6 +36,7 @@ describe("AccountCredits", () => {
 		balance: 100,
 		isPaidByOther: false,
 		isRefundLocked: false,
+		isLocked: false,
 	};
 	const correction: BookedCreditCorrection = {
 		amount: 1500,

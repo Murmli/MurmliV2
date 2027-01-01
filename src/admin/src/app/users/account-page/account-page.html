@@ -27,6 +27,10 @@
 		<div hlmCardContent>
 			<app-progress-message>Das Konto wird geladen.</app-progress-message>
 		</div>
+	} @else if (account.isLocked) {
+		<div hlmCardContent>
+			<p appMessage="warning" class="warning-box">Dieses Konto ist gesperrt und kann nur noch lesen.</p>
+		</div>
 	}
 </section>
 @if (account) {

@@ -28,7 +28,7 @@ import type {
 
 describe("Users", () => {
 	const accountsUrl = `${apiOrigin}/v1/admin/accounts`;
-	const listUrls = ["admins", "ai-locked"].map(
+	const listUrls = ["admins", "ai-locked", "locked"].map(
 		(list) => `${accountsUrl}/${list}`,
 	);
 	const account: Account = {
@@ -38,6 +38,7 @@ describe("Users", () => {
 		balance: 100,
 		isPaidByOther: false,
 		isRefundLocked: false,
+		isLocked: false,
 	};
 	const ownAccountId = "3f1c0f5e-0000-4000-8000-0000000000ff";
 	let backend: HttpTestingController;
@@ -293,6 +294,7 @@ describe("Users", () => {
 	describe.each([
 		{ heading: "Konten mit Zugang", path: "admins" },
 		{ heading: "Konten mit gesperrter KI", path: "ai-locked" },
+		{ heading: "Gesperrte Konten", path: "locked" },
 	])("list: $heading", ({ heading, path }) => {
 		const expectList = () => backend.expectOne(`${accountsUrl}/${path}`);
 
@@ -316,6 +318,7 @@ describe("Users", () => {
 			await returnToSearch();
 
 			expect(readTexts("[role=status]")).toEqual([
+				"Die Liste wird geladen.",
 				"Die Liste wird geladen.",
 				"Die Liste wird geladen.",
 			]);
@@ -365,9 +368,12 @@ describe("Users", () => {
 		});
 	});
 
-	it("says when the AI is locked for no account", () => {
-		expect(readTexts("app-account-list li")).toContain(
-			"Gerade ist für kein Konto die KI gesperrt.",
+	it("says when no account is locked, nor the AI of one", () => {
+		expect(readTexts("app-account-list li")).toEqual(
+			expect.arrayContaining([
+				"Gerade ist für kein Konto die KI gesperrt.",
+				"Gerade ist kein Konto gesperrt.",
+			]),
 		);
 	});
 

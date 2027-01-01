@@ -7,7 +7,7 @@ export const AccountAiLockStore = signalStore(
 	withAccountProperty<AccountLockDetails>({
 		readPath: "ai-lock",
 		changePath: "ai-lock-changes",
-		conflictType: "ai-lock-changed",
+		conflictTypes: ["ai-lock-changed"],
 	}),
 	withMethods((store) => ({
 		change: (isLocked: boolean, reason: string) =>

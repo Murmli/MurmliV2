@@ -51,7 +51,7 @@ export const AccountCreditsStore = signalStore(
 		_unanswered: [],
 	}),
 	withComputed(({ _unanswered }, { account } = inject(AccountStore)) => ({
-		isLocked: () => account()?.isRefundLocked ?? false,
+		isRefundLocked: () => account()?.isRefundLocked ?? false,
 		hasUnanswered: () => _unanswered().length > 0,
 	})),
 	withMethods(
@@ -64,13 +64,6 @@ export const AccountCreditsStore = signalStore(
 		) => {
 			const readAccountId = () => accountStore.account()?.accountId;
 
-			function changeAccount(changes: Partial<Account>): void {
-				// The account outlives this page, and a page opened since may already show a newer state
-				if (!destroyRef.destroyed) {
-					accountStore.change(changes);
-				}
-			}
-
 			/** Never fails, the outcome is in the signals. */
 			const load = sequential(async () => {
 				patchState(store, { hasFailed: false });
@@ -80,7 +73,7 @@ export const AccountCreditsStore = signalStore(
 							accountId: readAccountId(),
 						}),
 					);
-					changeAccount(account);
+					accountStore.change(account, destroyRef);
 					patchState(store, { corrections });
 				} catch (error) {
 					if (isAccountMissing(error)) {
@@ -97,7 +90,7 @@ export const AccountCreditsStore = signalStore(
 				reason,
 			}: Required<PreparedCorrection>): Promise<CreditCorrectionOutcome> {
 				try {
-					changeAccount(
+					accountStore.change(
 						await firstValueFrom(
 							http.post<Account>(
 								`${url}/credit-corrections`,
@@ -105,6 +98,7 @@ export const AccountCreditsStore = signalStore(
 								{ headers: { "Murmli-Operation-Id": operationId } },
 							),
 						),
+						destroyRef,
 					);
 					return "booked";
 				} catch (error) {
@@ -114,11 +108,11 @@ export const AccountCreditsStore = signalStore(
 
 			function readFailure(error: unknown): CreditCorrectionOutcome {
 				if (hasProblemType(error, "credit-balance-insufficient")) {
-					changeAccount({ balance: error.error.balance });
+					accountStore.change({ balance: error.error.balance }, destroyRef);
 					return "insufficient";
 				}
 				if (hasProblemType(error, "credit-balance-locked")) {
-					changeAccount({ isRefundLocked: true });
+					accountStore.change({ isRefundLocked: true }, destroyRef);
 					return "locked";
 				}
 				if (isAccountMissing(error)) {

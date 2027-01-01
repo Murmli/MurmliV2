@@ -1,5 +1,5 @@
 import { HttpClient } from "@angular/common/http";
-import { inject } from "@angular/core";
+import { type DestroyRef, inject } from "@angular/core";
 import {
 	patchState,
 	signalStore,
@@ -56,10 +56,14 @@ export const AccountStore = signalStore(
 					patchState(store, { hasFailed: true });
 				}
 			},
-			change: (changes: Partial<Account>) =>
-				patchState(store, ({ account }) => ({
-					account: account && { ...account, ...changes },
-				})),
+			/** Only while the page that learned them is open: the account outlives it, and a page opened since may already show a newer state. */
+			change(changes: Partial<Account>, page: DestroyRef): void {
+				if (!page.destroyed) {
+					patchState(store, ({ account }) => ({
+						account: account && { ...account, ...changes },
+					}));
+				}
+			},
 			markMissing: () => patchState(store, { isMissing: true }),
 		}),
 	),

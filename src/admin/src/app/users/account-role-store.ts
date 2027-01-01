@@ -7,7 +7,7 @@ export const AccountRoleStore = signalStore(
 	withAccountProperty<AccountRole>({
 		readPath: "admin-role",
 		changePath: "admin-role-changes",
-		conflictType: "admin-role-changed",
+		conflictTypes: ["admin-role-changed", "account-is-locked"],
 	}),
 	withMethods((store) => ({
 		change: (isGranted: boolean) =>

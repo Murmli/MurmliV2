@@ -89,7 +89,7 @@ export function readDialog() {
 	return dialog && readTexts("h2, p, dd", dialog);
 }
 
-export const readHistory = () =>
-	Array.from(document.querySelectorAll("app-change-history li"), (change) =>
+export const readHistory = (container: ParentNode = document) =>
+	Array.from(container.querySelectorAll("app-change-history li"), (change) =>
 		readTexts("p, dd", change),
 	);

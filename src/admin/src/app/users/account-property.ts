@@ -1,5 +1,5 @@
 import { HttpClient } from "@angular/common/http";
-import { inject } from "@angular/core";
+import { DestroyRef, inject } from "@angular/core";
 import {
 	patchState,
 	signalStoreFeature,
@@ -7,19 +7,22 @@ import {
 	withMethods,
 	withState,
 } from "@ngrx/signals";
-import { firstValueFrom } from "rxjs";
+import { firstValueFrom, tap } from "rxjs";
 import { CONFIGURATION } from "../configuration";
 import { hasProblemType } from "../shared/problem-type";
 import { sequential } from "../shared/sequential";
 import { storeChange } from "../shared/stored-change";
+import type { Account } from "./account";
 import { isAccountMissing } from "./account-missing";
 import { AccountStore } from "./account-store";
 
-interface AccountProperty {
+interface AccountProperty<Details> {
 	/** The endpoints below `/v1/admin/accounts`. A change answers like a read. */
 	readonly readPath: string;
 	readonly changePath: string;
-	readonly conflictType: string;
+	readonly conflictTypes: readonly string[];
+	/** For a property that the other pages of the account show as well. */
+	readonly readAccount?: (details: Details) => Partial<Account>;
 }
 
 interface AccountPropertyState<Details> {
@@ -33,8 +36,9 @@ interface AccountPropertyState<Details> {
 export function withAccountProperty<Details>({
 	readPath,
 	changePath,
-	conflictType,
-}: AccountProperty) {
+	conflictTypes,
+	readAccount,
+}: AccountProperty<Details>) {
 	return signalStoreFeature(
 		withState<AccountPropertyState<Details>>({
 			details: null,
@@ -47,12 +51,29 @@ export function withAccountProperty<Details>({
 				accountStore = inject(AccountStore),
 				http = inject(HttpClient),
 				url = `${inject(CONFIGURATION).apiOrigin}/v1/admin/accounts`,
+				destroyRef = inject(DestroyRef),
 			) => {
 				const send = (path: string, change?: object) =>
-					http.post<Details>(`${url}/${path}`, {
-						accountId: accountStore.account()?.accountId,
-						...change,
-					});
+					http
+						.post<Details>(`${url}/${path}`, {
+							accountId: accountStore.account()?.accountId,
+							...change,
+						})
+						.pipe(
+							tap({
+								next: (details) => {
+									if (readAccount) {
+										accountStore.change(readAccount(details), destroyRef);
+									}
+								},
+								error: (error) => {
+									// The answer with the role does not tell it
+									if (hasProblemType(error, "account-is-locked")) {
+										accountStore.change({ isLocked: true }, destroyRef);
+									}
+								},
+							}),
+						);
 
 				const refresh = sequential(async () => {
 					patchState(store, { isLoading: true });
@@ -82,7 +103,7 @@ export function withAccountProperty<Details>({
 					) {
 						const outcome = await storeChange({
 							request: send(changePath, change),
-							conflictType,
+							conflictTypes,
 							refresh,
 							isStored: () => {
 								const details = store.details();

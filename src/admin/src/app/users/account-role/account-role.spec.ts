@@ -1,7 +1,9 @@
+import { Location } from "@angular/common";
 import type {
 	HttpTestingController,
 	TestRequest,
 } from "@angular/common/http/testing";
+import { TestBed } from "@angular/core/testing";
 import { RouterTestingHarness } from "@angular/router/testing";
 import { apiOrigin, signIn } from "../../../testing/backend";
 import {
@@ -27,6 +29,7 @@ describe("AccountRole", () => {
 		balance: 100,
 		isPaidByOther: false,
 		isRefundLocked: false,
+		isLocked: false,
 	};
 	const ownAccountId = "3f1c0f5e-0000-4000-8000-0000000000ff";
 	const granted: AdminRoleChange = {
@@ -62,14 +65,15 @@ describe("AccountRole", () => {
 		backend.expectOne(`${accountsUrl}/admin-role-changes`);
 
 	/** Until the answer with the role. */
-	async function open(accountId = account.accountId): Promise<void> {
+	async function open(changes: Partial<Account> = {}): Promise<void> {
+		const shown = { ...account, ...changes };
 		const harness = await RouterTestingHarness.create(
-			`/user/${accountId}/rolle`,
+			`/user/${shown.accountId}/rolle`,
 		);
 		page = harness.fixture.nativeElement;
 		await settle();
 		await answer(backend.expectOne(`${accountsUrl}/search`), {
-			accounts: [{ ...account, accountId }],
+			accounts: [shown],
 			hasMore: false,
 		});
 	}
@@ -175,7 +179,7 @@ describe("AccountRole", () => {
 	);
 
 	it("offers no change of the own role and says why", async () => {
-		await open(ownAccountId);
+		await open({ accountId: ownAccountId });
 		await answer(expectLoad(), withRole);
 
 		expect(readState()).toBe(hasAccess);
@@ -203,11 +207,66 @@ describe("AccountRole", () => {
 		await answer(expectLoad(), withRole);
 
 		expect(readAlerts()).toEqual([
-			"Die Rolle wurde inzwischen geändert. Hier steht der aktuelle Stand, es wurde nichts gespeichert. Entscheide neu.",
+			"Das Konto wurde inzwischen geändert. Hier steht der aktuelle Stand, es wurde nichts gespeichert. Entscheide neu.",
 		]);
 		expect(readState()).toBe(hasAccess);
 		expect(readHistory()).toHaveLength(1);
 		expect(readButtons()).toEqual(["Rolle entziehen"]);
+	});
+
+	describe("of a locked account", () => {
+		const isLocked =
+			"Dieses Konto ist gesperrt. Hebe zuerst die Sperre auf, dann lässt sich die Rolle vergeben.";
+
+		it("cannot be granted, and the page leads to the lock", async () => {
+			await open({ isLocked: true });
+			await answer(expectLoad(), withoutRole);
+
+			expect(readTexts("app-account-role p").slice(0, 2)).toEqual([
+				hasNoAccess,
+				isLocked,
+			]);
+			expect(readButtons()).toEqual([]);
+
+			await click("Sperre");
+
+			expect(TestBed.inject(Location).path()).toBe(
+				`/user/${account.accountId}/sperren`,
+			);
+
+			for (const path of ["ai-lock", "lock"]) {
+				await refuse(backend.expectOne(`${accountsUrl}/${path}`), 503);
+			}
+		});
+
+		it("is not granted when the lock came meanwhile", async () => {
+			await refuse(await grant(), 409, "account-is-locked");
+			await refuse(expectLoad(), 503);
+
+			expect(readAlerts()).toEqual([
+				"Das Konto wurde inzwischen geändert, der aktuelle Stand konnte aber nicht geladen werden. Es wurde nichts gespeichert.",
+			]);
+
+			await click("Stand neu laden");
+			await answer(expectLoad(), withoutRole);
+
+			expect(readAlerts()).toEqual([
+				"Das Konto wurde inzwischen geändert. Hier steht der aktuelle Stand, es wurde nichts gespeichert.",
+			]);
+			expect(readTexts("app-account-role p")).toContain(isLocked);
+			expect(readTexts("app-account-page > section .warning-box")).toEqual([
+				"Dieses Konto ist gesperrt und kann nur noch lesen.",
+			]);
+			expect(readButtons()).toEqual([]);
+			expect(document.activeElement?.textContent).toBe("Rolle admin");
+		});
+
+		it("can be revoked where it was granted nevertheless", async () => {
+			await open({ isLocked: true });
+			await answer(expectLoad(), withRole);
+
+			expect(readButtons()).toEqual(["Rolle entziehen"]);
+		});
 	});
 
 	it.each([
@@ -273,10 +332,10 @@ describe("AccountRole", () => {
 			outcome: "refused",
 			finish: (call: TestRequest) => refuse(call, 409, "admin-role-changed"),
 			alert:
-				"Die Rolle wurde inzwischen geändert, der aktuelle Stand konnte aber nicht geladen werden. Es wurde nichts gespeichert.",
+				"Das Konto wurde inzwischen geändert, der aktuelle Stand konnte aber nicht geladen werden. Es wurde nichts gespeichert.",
 			outcomes: [],
 			alertsOnceLoaded: [
-				"Die Rolle wurde inzwischen geändert. Hier steht der aktuelle Stand, es wurde nichts gespeichert. Entscheide neu.",
+				"Das Konto wurde inzwischen geändert. Hier steht der aktuelle Stand, es wurde nichts gespeichert. Entscheide neu.",
 			],
 		},
 	])(
@@ -334,7 +393,7 @@ describe("AccountRole", () => {
 		])(
 			"shows only that there is none once the role of $whose account is loaded",
 			async ({ accountId, status, type }) => {
-				await open(accountId);
+				await open({ accountId });
 				await refuse(expectLoad(), status, type);
 
 				expectOnlyMissing();

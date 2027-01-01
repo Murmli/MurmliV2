@@ -64,7 +64,7 @@ export const AiModelStore = signalStore(
 					refusalType: "ai-model-not-accepted",
 					refusals,
 					unknownRefusal: "requestRejected",
-					conflictType: "ai-model-changed",
+					conflictTypes: ["ai-model-changed"],
 					refresh: store._refresh,
 					isStored: () => holds(actionKind, model),
 				});

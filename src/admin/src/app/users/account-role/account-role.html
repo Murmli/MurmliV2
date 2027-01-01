@@ -35,7 +35,7 @@
 								Es ist unklar, ob die Änderung gespeichert wurde. Lade den Stand neu, bevor du es noch einmal versuchst.
 							}
 							@case ("conflict-not-loaded") {
-								Die Rolle wurde inzwischen geändert, der aktuelle Stand konnte aber nicht geladen werden. Es wurde nichts gespeichert.
+								Das Konto wurde inzwischen geändert, der aktuelle Stand konnte aber nicht geladen werden. Es wurde nichts gespeichert.
 							}
 							@default {
 								Die Rolle konnte nicht neu geladen werden. Diese Seite zeigt vielleicht einen alten Stand.
@@ -50,6 +50,16 @@
 				<p class="text-muted-foreground">
 					Die eigene Rolle kannst du dir nicht entziehen. So behält mindestens ein Konto den Zugang. Entziehen kann sie dir ein anderes Konto mit Zugang.
 				</p>
+			} @else if (account?.isLocked && !role.hasAdminRole) {
+				@switch (status()) {
+					@case ("conflict")
+					@case ("conflict-not-loaded") {
+						<p role="alert" appMessage="warning">Das Konto wurde inzwischen geändert. Hier steht der aktuelle Stand, es wurde nichts gespeichert.</p>
+					}
+				}
+				<p class="text-muted-foreground">
+					Dieses Konto ist gesperrt. Hebe zuerst die <a class="link" routerLink="../sperren">Sperre</a> auf, dann lässt sich die Rolle vergeben.
+				</p>
 			} @else {
 				@switch (status()) {
 					@case ("saving") {
@@ -58,7 +68,7 @@
 					@case ("conflict")
 					@case ("conflict-not-loaded") {
 						<p role="alert" appMessage="warning">
-							Die Rolle wurde inzwischen geändert. Hier steht der aktuelle Stand, es wurde nichts gespeichert. Entscheide neu.
+							Das Konto wurde inzwischen geändert. Hier steht der aktuelle Stand, es wurde nichts gespeichert. Entscheide neu.
 						</p>
 					}
 					@case ("failed")
