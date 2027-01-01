@@ -1,8 +1,12 @@
 import { Location } from "@angular/common";
 import type { HttpTestingController } from "@angular/common/http/testing";
 import { TestBed } from "@angular/core/testing";
-import { RouterTestingHarness } from "@angular/router/testing";
-import { apiOrigin, signIn } from "../../../testing/backend";
+import {
+	account,
+	accountsUrl,
+	openAccountPage,
+} from "../../../testing/account";
+import { ownAccountId, signIn } from "../../../testing/backend";
 import {
 	answer,
 	click,
@@ -10,23 +14,11 @@ import {
 	readAlerts,
 	readTexts,
 	refuse,
-	settle,
 } from "../../../testing/page";
 import type { Account, AccountAiUsage } from "../account";
 
 describe("AccountAiUsage", () => {
-	const accountsUrl = `${apiOrigin}/v1/admin/accounts`;
-	const account: Account = {
-		accountId: "3f1c0f5e-0000-4000-8000-000000000001",
-		displayName: "Erika Beispiel",
-		createdAt: Date.parse("2026-02-28T23:30:00Z"),
-		balance: 100,
-		isPaidByOther: false,
-		isRefundLocked: false,
-		isLocked: false,
-	};
 	const { accountId } = account;
-	const ownAccountId = "3f1c0f5e-0000-4000-8000-0000000000ff";
 	const latest: AccountAiUsage = {
 		from: "2026-03-30",
 		to: "2026-03-31",
@@ -49,7 +41,7 @@ describe("AccountAiUsage", () => {
 
 	beforeEach(async () => {
 		vi.useFakeTimers();
-		backend = await signIn(ownAccountId);
+		backend = await signIn();
 	});
 
 	afterEach(() => {
@@ -60,16 +52,8 @@ describe("AccountAiUsage", () => {
 	const expectUsage = () => backend.expectOne(`${accountsUrl}/ai-usage`);
 
 	/** Until the answer with the usage. */
-	async function open(query = "", shown = account): Promise<void> {
-		await RouterTestingHarness.create(
-			`/user/${shown.accountId}/ki-nutzung${query}`,
-		);
-		await settle();
-		await answer(backend.expectOne(`${accountsUrl}/search`), {
-			accounts: [shown],
-			hasMore: false,
-		});
-	}
+	const open = (query = "", changes?: Partial<Account>) =>
+		openAccountPage(backend, `ki-nutzung${query}`, changes);
 
 	/** Until the answers for the last days and for the period of the address. */
 	async function openOlderPeriod() {
@@ -195,20 +179,20 @@ describe("AccountAiUsage", () => {
 		it.each([
 			{
 				whose: "another",
-				shown: account,
+				changes: {},
 				status: 404,
 				type: "account-not-found",
 			},
 			{
 				whose: "the own",
-				shown: { ...account, accountId: ownAccountId },
+				changes: { accountId: ownAccountId },
 				status: 410,
 				type: "account-gone",
 			},
 		])(
 			"shows only that there is none: $whose",
-			async ({ shown, status, type }) => {
-				await open("", shown);
+			async ({ changes, status, type }) => {
+				await open("", changes);
 				await refuse(expectUsage(), status, type);
 
 				expectOnlyMissing();

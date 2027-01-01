@@ -5,8 +5,8 @@ import {
 import { TestBed } from "@angular/core/testing";
 import { Router } from "@angular/router";
 import { RouterTestingHarness } from "@angular/router/testing";
+import { account, accountsUrl } from "../../../testing/account";
 import {
-	apiOrigin,
 	createAccessToken,
 	provideBackend,
 	tokenUrl,
@@ -28,16 +28,6 @@ import {
 import type { Account, BookedCreditCorrection } from "../account";
 
 describe("AccountCredits", () => {
-	const accountsUrl = `${apiOrigin}/v1/admin/accounts`;
-	const account: Account = {
-		accountId: "3f1c0f5e-0000-4000-8000-000000000001",
-		displayName: "Erika Beispiel",
-		createdAt: Date.parse("2026-02-28T23:30:00Z"),
-		balance: 100,
-		isPaidByOther: false,
-		isRefundLocked: false,
-		isLocked: false,
-	};
 	const correction: BookedCreditCorrection = {
 		amount: 1500,
 		reason: "Kulanz",
