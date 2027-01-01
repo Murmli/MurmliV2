@@ -20,16 +20,9 @@ export class AiModelFailure {
 	protected readonly describeModel = describeModel;
 	private readonly store = inject(AiModelStore);
 	/** Null once a later reload has shown which model the action has. */
-	protected readonly current = computed(() => {
-		const failure = this.failure();
-		if (this.store.isOutdated()) {
-			return failure;
-		}
-		if (failure === "not-loaded" || failure === "outcome-unknown") {
-			return null;
-		}
-		return failure === "conflict-not-loaded" ? "conflict" : failure;
-	});
+	protected readonly current = computed(() =>
+		this.store.settle(this.failure()),
+	);
 
 	constructor() {
 		// The person can scroll away while the provider tests the model

@@ -54,6 +54,16 @@ export function withRefreshableList<List>(path: string) {
 				}
 				return holds() ? "unchanged" : "conflict";
 			},
+			/** Null for a failure that a later reload has resolved by showing the current state. */
+			settle<Status extends string>(status: Status) {
+				if (store.isOutdated()) {
+					return status;
+				}
+				if (status === "not-loaded" || status === "outcome-unknown") {
+					return null;
+				}
+				return status === "conflict-not-loaded" ? "conflict" : status;
+			},
 		})),
 	);
 }
