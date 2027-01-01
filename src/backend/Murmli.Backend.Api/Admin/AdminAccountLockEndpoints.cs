@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Murmli.Backend.Api.Problems;
@@ -17,7 +16,11 @@ internal static class AdminAccountLockEndpoints
         CancellationToken cancellationToken
     ) =>
         request?.AccountId is { } accountId
-            ? await CreateLockResultAsync(accountId, AdminAccountEndpoints.GetOwnAccountId(httpContext), editor, cancellationToken)
+            ? AdminAccountEndpoints.FoundOrMissing(
+                await editor.FindAsync(accountId, cancellationToken),
+                accountId,
+                AdminAccountEndpoints.GetOwnAccountId(httpContext)
+            )
             : CommonProblems.InvalidRequest();
 
     public static async Task<IResult> ChangeLockAsync(
@@ -36,34 +39,9 @@ internal static class AdminAccountLockEndpoints
         }
 
         var ownAccountId = AdminAccountEndpoints.GetOwnAccountId(httpContext);
-        return await editor.ChangeAsync(accountId, isLocked, reason, ownAccountId, cancellationToken) switch
-        {
-            AdminAccountChangeResult.Stored => await CreateLockResultAsync(accountId, ownAccountId, editor, cancellationToken),
-            AdminAccountChangeResult.OwnAccount => TypedResults.Problem(
-                statusCode: StatusCodes.Status409Conflict,
-                type: ProblemTypes.OwnAccountNotAllowed
-            ),
-            AdminAccountChangeResult.AuthorGone => CommonProblems.AccountGone(),
-            AdminAccountChangeResult.AccountMissing => AdminAccountEndpoints.AccountMissing(accountId, ownAccountId),
-            AdminAccountChangeResult.Conflict => TypedResults.Problem(
-                statusCode: StatusCodes.Status409Conflict,
-                type: ProblemTypes.AccountLockChanged
-            ),
-            AdminAccountChangeResult.AccountHasAdminRole => TypedResults.Problem(
-                statusCode: StatusCodes.Status409Conflict,
-                type: ProblemTypes.AccountHasAdminRole
-            ),
-            _ => throw new UnreachableException(),
-        };
+        var result = await editor.ChangeAsync(accountId, isLocked, reason, ownAccountId, cancellationToken);
+        return result == AdminAccountChangeResult.Stored
+            ? AdminAccountEndpoints.FoundOrMissing(await editor.FindAsync(accountId, cancellationToken), accountId, ownAccountId)
+            : AdminAccountEndpoints.ChangeRefused(result, ProblemTypes.AccountLockChanged);
     }
-
-    private static async Task<IResult> CreateLockResultAsync(
-        Guid accountId,
-        Guid ownAccountId,
-        AdminAccountLockEditor editor,
-        CancellationToken cancellationToken
-    ) =>
-        await editor.FindAsync(accountId, cancellationToken) is { } accountLock
-            ? TypedResults.Ok(accountLock)
-            : AdminAccountEndpoints.AccountMissing(accountId, ownAccountId);
 }
