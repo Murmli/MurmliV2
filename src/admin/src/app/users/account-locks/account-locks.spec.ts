@@ -15,6 +15,7 @@ import {
 	click,
 	fill,
 	findButton,
+	findInputs,
 	loseAnswer,
 	readAlerts,
 	readDialog,
@@ -144,13 +145,7 @@ describe("AccountLocks", () => {
 		return section;
 	}
 
-	function findReason(lock: Lock): HTMLInputElement {
-		const input = findSection(lock).querySelector("input");
-		if (!input) {
-			throw new Error("There is no field for the reason");
-		}
-		return input;
-	}
+	const findReason = (lock: Lock) => findInputs(findSection(lock))[0];
 
 	async function enter(lock: Lock, reason: string): Promise<void> {
 		fill(findReason(lock), reason);

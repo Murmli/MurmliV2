@@ -22,6 +22,7 @@ import {
 	fill,
 	findButton,
 	findDialog,
+	findInputs,
 	findLink,
 	loseAnswer,
 	readAlerts,
@@ -123,8 +124,7 @@ describe("App", () => {
 		await click(label);
 	}
 
-	const findTerm = () =>
-		page.querySelectorAll<HTMLInputElement>("form input")[0];
+	const findTerm = () => findInputs()[0];
 
 	async function searchAccount(): Promise<void> {
 		fill(findTerm(), "Erika");
@@ -404,7 +404,7 @@ describe("App", () => {
 		expect(page.querySelector("main h1")?.textContent).toBe("KI-Pause");
 		expect(readNotice()).toEqual([]);
 
-		fill(page.querySelectorAll<HTMLInputElement>("form input")[0], "Behoben");
+		fill(findInputs()[0], "Behoben");
 		await settle();
 		await click("KI wieder starten");
 		await click("Starten");

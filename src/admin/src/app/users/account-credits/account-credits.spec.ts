@@ -16,6 +16,7 @@ import {
 	click,
 	fill,
 	findButton,
+	findInputs,
 	loseAnswer,
 	readAlerts,
 	readDialog,
@@ -63,9 +64,6 @@ describe("AccountCredits", () => {
 		corrections: BookedCreditCorrection[] = [],
 	) =>
 		answer(expectLoad(), { account: { ...account, ...changes }, corrections });
-
-	const findInputs = () =>
-		Array.from(page.querySelectorAll<HTMLInputElement>("form input"));
 
 	/** Without a direction nothing changes the one chosen before. */
 	async function enter(

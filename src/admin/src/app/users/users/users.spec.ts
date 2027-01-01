@@ -13,6 +13,7 @@ import {
 	click,
 	fill,
 	findButton,
+	findInputs,
 	loseAnswer,
 	readAlerts,
 	readDialog,
@@ -85,9 +86,6 @@ describe("Users", () => {
 		corrections: BookedCreditCorrection[] = [],
 	) =>
 		answer(expectLoad(), { account: { ...account, ...changes }, corrections });
-
-	const findInputs = () =>
-		Array.from(page.querySelectorAll<HTMLInputElement>("form input"));
 
 	async function search(term: string): Promise<void> {
 		fill(findInputs()[0], term);
