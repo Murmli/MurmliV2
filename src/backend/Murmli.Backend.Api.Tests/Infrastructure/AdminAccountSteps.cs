@@ -1,4 +1,5 @@
 using System.Net.Http.Json;
+using System.Text;
 using Murmli.Backend.Api.Admin;
 
 namespace Murmli.Backend.Api.Tests.Infrastructure;
@@ -76,6 +77,13 @@ internal static class AdminAccountSteps
         DateOnly? from = null,
         DateOnly? to = null
     ) => device.GetAccountAiUsageAsync(accountId, from, to).ReadBodyAsync<AdminAccountAiUsageResponse>();
+
+    public static Task<HttpResponseMessage> PostJsonAsync(
+        this SyncTestDevice device,
+        string path,
+        string? body,
+        string? operationIdHeader = null
+    ) => device.PostAsync(path, body is null ? null : new StringContent(body, Encoding.UTF8, "application/json"), operationIdHeader);
 
     public static async Task<HttpResponseMessage> PostAsync(
         this SyncTestDevice device,

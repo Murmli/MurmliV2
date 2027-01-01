@@ -15,6 +15,17 @@ internal static class AdminSettingSteps
         return device;
     }
 
+    public static Task<ApiHost> StartApiAsync(string connectionString, LostCommitAnswer? commits = null, string? lockTimeout = null)
+    {
+        var configuration = new Dictionary<string, string?> { ["Database:MaxRetryDelay"] = "00:00:00.010" };
+        if (lockTimeout is not null)
+        {
+            configuration["Sync:LockTimeout"] = lockTimeout;
+        }
+
+        return ApiHost.StartAsync(connectionString, configuration, interceptor: commits);
+    }
+
     public static string GetChangesPath(string name) => $"{SettingsPath}/{name}/changes";
 
     public static async Task<AdminSettingListResponse> ReadSettingsAsync(this SyncTestDevice device)

@@ -1,5 +1,4 @@
 using System.Net;
-using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Murmli.Backend.Api.Admin;
 using Murmli.Backend.Api.Tests.Infrastructure;
@@ -185,12 +184,10 @@ public class AdminAiLockEndpointsTests(PostgresFixture postgres) : IClassFixture
         var device = await SyncTestDevice.SignInAsync(api, firstSync: false);
 
         await admin
-            .PostAsync(
+            .PostJsonAsync(
                 AdminAiLockSteps.ChangesPath,
-                CreateContent(
-                    body?.Replace("ACCOUNT", device.AccountId.ToString(), StringComparison.Ordinal)
-                        .Replace("TOO_LONG", new string('x', 201), StringComparison.Ordinal)
-                )
+                body?.Replace("ACCOUNT", device.AccountId.ToString(), StringComparison.Ordinal)
+                    .Replace("TOO_LONG", new string('x', 201), StringComparison.Ordinal)
             )
             .FailAsync(HttpStatusCode.BadRequest, TestProblemTypes.InvalidRequest);
 
@@ -262,7 +259,7 @@ public class AdminAiLockEndpointsTests(PostgresFixture postgres) : IClassFixture
         await using var api = await StartApiAsync();
         var admin = await SignInAdminAsync(api);
 
-        await admin.PostAsync(AdminAiLockSteps.LockPath, CreateContent(body)).FailAsync(HttpStatusCode.BadRequest, TestProblemTypes.InvalidRequest);
+        await admin.PostJsonAsync(AdminAiLockSteps.LockPath, body).FailAsync(HttpStatusCode.BadRequest, TestProblemTypes.InvalidRequest);
     }
 
     [Fact]
@@ -302,20 +299,10 @@ public class AdminAiLockEndpointsTests(PostgresFixture postgres) : IClassFixture
         Assert.Equal([new AdminAccountNameResponse(anna.AccountId, "Anna"), new AdminAccountNameResponse(berta.AccountId, "Berta")], accounts);
     }
 
-    private Task<ApiHost> StartApiAsync(LostCommitAnswer? commits = null, string? lockTimeout = null)
-    {
-        var configuration = new Dictionary<string, string?> { ["Database:MaxRetryDelay"] = "00:00:00.010" };
-        if (lockTimeout is not null)
-        {
-            configuration["Sync:LockTimeout"] = lockTimeout;
-        }
-
-        return ApiHost.StartAsync(connectionString, configuration, interceptor: commits);
-    }
+    private Task<ApiHost> StartApiAsync(LostCommitAnswer? commits = null, string? lockTimeout = null) =>
+        AdminSettingSteps.StartApiAsync(connectionString, commits, lockTimeout);
 
     private Task<SyncTestDevice> SignInAdminAsync(ApiHost api) => AdminSettingSteps.SignInAdminAsync(api, connectionString);
-
-    private static StringContent? CreateContent(string? body) => body is null ? null : new StringContent(body, Encoding.UTF8, "application/json");
 
     private static async Task AssertAiLockAsync(SyncTestDevice admin, Guid accountId, bool isLocked, bool[] changes)
     {

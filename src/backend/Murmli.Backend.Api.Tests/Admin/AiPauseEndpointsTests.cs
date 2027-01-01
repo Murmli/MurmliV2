@@ -1,5 +1,4 @@
 using System.Net;
-using System.Text;
 using Murmli.Backend.Api.Admin;
 using Murmli.Backend.Api.Tests.Infrastructure;
 using Npgsql;
@@ -133,7 +132,7 @@ public class AiPauseEndpointsTests(PostgresFixture postgres) : IClassFixture<Pos
         var admin = await SignInAdminAsync(api);
 
         await admin
-            .PostAsync(AiPauseSteps.ChangesPath, CreateContent(body?.Replace("TOO_LONG", new string('x', 201), StringComparison.Ordinal)))
+            .PostJsonAsync(AiPauseSteps.ChangesPath, body?.Replace("TOO_LONG", new string('x', 201), StringComparison.Ordinal))
             .FailAsync(HttpStatusCode.BadRequest, TestProblemTypes.InvalidRequest);
 
         await AssertPauseAsync(admin, isPaused: false, []);
@@ -148,7 +147,7 @@ public class AiPauseEndpointsTests(PostgresFixture postgres) : IClassFixture<Pos
         var admin = await SignInAdminAsync(api);
         await admin.ChangeAiPauseAsync(isPaused: true).SucceedAsync();
 
-        await admin.PostAsync(AiPauseSteps.ChangesPath, CreateContent(body)).FailAsync(HttpStatusCode.BadRequest, TestProblemTypes.InvalidRequest);
+        await admin.PostJsonAsync(AiPauseSteps.ChangesPath, body).FailAsync(HttpStatusCode.BadRequest, TestProblemTypes.InvalidRequest);
 
         await AssertPauseAsync(admin, isPaused: true, [true]);
     }
@@ -220,20 +219,10 @@ public class AiPauseEndpointsTests(PostgresFixture postgres) : IClassFixture<Pos
         Assert.Equal(["/v1/models", "/v1/messages"], api.AiProvider.Requests.Select(request => request.Path));
     }
 
-    private Task<ApiHost> StartApiAsync(LostCommitAnswer? commits = null, string? lockTimeout = null)
-    {
-        var configuration = new Dictionary<string, string?> { ["Database:MaxRetryDelay"] = "00:00:00.010" };
-        if (lockTimeout is not null)
-        {
-            configuration["Sync:LockTimeout"] = lockTimeout;
-        }
-
-        return ApiHost.StartAsync(connectionString, configuration, interceptor: commits);
-    }
+    private Task<ApiHost> StartApiAsync(LostCommitAnswer? commits = null, string? lockTimeout = null) =>
+        AdminSettingSteps.StartApiAsync(connectionString, commits, lockTimeout);
 
     private Task<SyncTestDevice> SignInAdminAsync(ApiHost api) => AdminSettingSteps.SignInAdminAsync(api, connectionString);
-
-    private static StringContent? CreateContent(string? body) => body is null ? null : new StringContent(body, Encoding.UTF8, "application/json");
 
     private static async Task AssertPauseAsync(SyncTestDevice admin, bool isPaused, bool[] changes)
     {

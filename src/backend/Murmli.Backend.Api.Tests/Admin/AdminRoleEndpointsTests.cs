@@ -1,5 +1,4 @@
 using System.Net;
-using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Murmli.Backend.Api.Admin;
 using Murmli.Backend.Api.Tests.Infrastructure;
@@ -255,7 +254,7 @@ public class AdminRoleEndpointsTests(PostgresFixture postgres) : IClassFixture<P
         var device = await SyncTestDevice.SignInAsync(api, firstSync: false);
 
         await admin
-            .PostAsync(AdminRoleSteps.ChangesPath, CreateContent(body?.Replace("ACCOUNT", device.AccountId.ToString())))
+            .PostJsonAsync(AdminRoleSteps.ChangesPath, body?.Replace("ACCOUNT", device.AccountId.ToString()))
             .FailAsync(HttpStatusCode.BadRequest, TestProblemTypes.InvalidRequest);
 
         await AssertRoleAsync(admin, device.AccountId, hasAdminRole: false, []);
@@ -325,7 +324,7 @@ public class AdminRoleEndpointsTests(PostgresFixture postgres) : IClassFixture<P
         await using var api = await StartApiAsync();
         var admin = await SignInAdminAsync(api);
 
-        await admin.PostAsync(AdminRoleSteps.RolePath, CreateContent(body)).FailAsync(HttpStatusCode.BadRequest, TestProblemTypes.InvalidRequest);
+        await admin.PostJsonAsync(AdminRoleSteps.RolePath, body).FailAsync(HttpStatusCode.BadRequest, TestProblemTypes.InvalidRequest);
     }
 
     [Fact]
@@ -372,16 +371,8 @@ public class AdminRoleEndpointsTests(PostgresFixture postgres) : IClassFixture<P
         );
     }
 
-    private Task<ApiHost> StartApiAsync(LostCommitAnswer? commits = null, string? lockTimeout = null)
-    {
-        var configuration = new Dictionary<string, string?> { ["Database:MaxRetryDelay"] = "00:00:00.010" };
-        if (lockTimeout is not null)
-        {
-            configuration["Sync:LockTimeout"] = lockTimeout;
-        }
-
-        return ApiHost.StartAsync(connectionString, configuration, interceptor: commits);
-    }
+    private Task<ApiHost> StartApiAsync(LostCommitAnswer? commits = null, string? lockTimeout = null) =>
+        AdminSettingSteps.StartApiAsync(connectionString, commits, lockTimeout);
 
     private Task<SyncTestDevice> SignInAdminAsync(ApiHost api) => AdminSettingSteps.SignInAdminAsync(api, connectionString);
 
@@ -391,8 +382,6 @@ public class AdminRoleEndpointsTests(PostgresFixture postgres) : IClassFixture<P
         await admin.SetDisplayNameAsync(displayName).SucceedAsync();
         return admin;
     }
-
-    private static StringContent? CreateContent(string? body) => body is null ? null : new StringContent(body, Encoding.UTF8, "application/json");
 
     private static async Task<HttpStatusCode> RequestAccessAsync(SyncTestDevice device)
     {
