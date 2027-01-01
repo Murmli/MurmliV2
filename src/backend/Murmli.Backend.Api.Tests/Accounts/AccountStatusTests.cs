@@ -30,10 +30,11 @@ public class AccountStatusTests(PostgresFixture postgres) : IClassFixture<Postgr
         var record = Assert.Single(Assert.Single(response.Scopes).Records);
         Assert.Equal((SyncTestDevice.AccountStatusDataType, device.PersonalScopeId), (record.DataType, record.Id));
         Assert.Equal(
-            ["mayWrite", "mayShare", "mayTakeOverOwnership", "reason", "refundLocked"],
+            ["mayWrite", "mayShare", "mayTakeOverOwnership", "reason", "refundLocked", "aiLocked"],
             record.Fields.EnumerateObject().Select(field => field.Name)
         );
         Assert.Equal(("credits", false), (record.Fields.GetProperty("reason").GetString(), record.Fields.GetProperty("refundLocked").GetBoolean()));
+        Assert.False(record.Fields.GetProperty("aiLocked").GetBoolean());
     }
 
     [Fact]
@@ -61,6 +62,8 @@ public class AccountStatusTests(PostgresFixture postgres) : IClassFixture<Postgr
     [InlineData("subscriptionEnd", "subscription", "none")]
     [InlineData("refundLock", "subscription", null)]
     [InlineData("refundLockLifted", null, "subscription")]
+    [InlineData("aiLock", "credits", "credits")]
+    [InlineData("aiLockLifted", "credits", "credits")]
     public async Task Change_WithoutRequestOfTheAccount_RewritesStatusOnceAndNudgesItsDevices(string change, string? reasonBefore, string? reasonAfter)
     {
         await using var api = await StartAsync(depletionTolerance: "00:00:00", background: true);
@@ -80,6 +83,7 @@ public class AccountStatusTests(PostgresFixture postgres) : IClassFixture<Postgr
             (before.IsRefundLocked ? null : before.Reason, after.IsRefundLocked ? null : after.Reason)
         );
         Assert.Equal((change == "refundLockLifted", change == "refundLock"), (before.IsRefundLocked, after.IsRefundLocked));
+        Assert.Equal((change == "aiLockLifted", change == "aiLock"), (before.IsAiLocked, after.IsAiLocked));
         Assert.Equal(before.Version + 1, after.Version);
         var nudge = Assert.Single(await recorder.ReadCommittedAsync(notification => notification.AccountIds.Contains(accountId)));
         Assert.Null(nudge.OriginDeviceId);
@@ -435,6 +439,39 @@ public class AccountStatusTests(PostgresFixture postgres) : IClassFixture<Postgr
         Assert.Equal("none", await SyncReasonAsync(device));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AiLock_SetAndLifted_ArrivesWithTheNextSyncAndChangesNothingElse(bool hasBalance)
+    {
+        const string reason = "sentinel reason 4711";
+        await using var api = await StartAsync();
+        var admin = await AdminSettingSteps.SignInAdminAsync(api, connectionString);
+        await admin.SetDisplayNameAsync("Sentinel Nightingale").SucceedAsync();
+        var device = await SyncTestDevice.SignInAsync(api, firstSync: false);
+        if (!hasBalance)
+        {
+            await new DatabaseAdministration(connectionString).RemoveCreditBalanceAsync(device.AccountId);
+        }
+
+        var before = GetStatus(await device.SyncAsync(DataTypes, []));
+        await admin.ChangeAiLockAsync(device.AccountId, isLocked: true, reason).SucceedAsync();
+        var locked = GetStatus(await device.SyncAsync(DataTypes, []));
+        await admin.ChangeAiLockAsync(device.AccountId, isLocked: false, reason).SucceedAsync();
+        var lifted = GetStatus(await device.SyncAsync(DataTypes, []));
+
+        Assert.Equal(hasBalance ? "credits" : "none", before.GetProperty("reason").GetString());
+        var expected = JsonSerializer.SerializeToNode(before)!.AsObject();
+        expected["aiLocked"] = true;
+        Assert.Equal(expected.ToJsonString(), locked.GetRawText());
+        Assert.Equal(before.GetRawText(), lifted.GetRawText());
+        Assert.NotEmpty(device.ResponseBodies);
+        Assert.All(
+            (string[])[reason, "Sentinel Nightingale", admin.AccountId.ToString()],
+            secret => Assert.All(device.ResponseBodies, body => Assert.DoesNotContain(secret, body, StringComparison.OrdinalIgnoreCase))
+        );
+    }
+
     [Fact]
     public async Task ConcurrentBookingsRewritesAndRequests_EndWithTheRightStatusWithoutDeadlock()
     {
@@ -543,7 +580,7 @@ public class AccountStatusTests(PostgresFixture postgres) : IClassFixture<Postgr
     private static JsonElement GetStatus(SyncResponse response) =>
         response.Scopes.SelectMany(scope => scope.Records).Single(record => record.DataType == SyncTestDevice.AccountStatusDataType).Fields;
 
-    private static async Task PrepareAsync(ApiHost api, SyncTestDevice device, string change)
+    private async Task PrepareAsync(ApiHost api, SyncTestDevice device, string change)
     {
         switch (change)
         {
@@ -564,10 +601,13 @@ public class AccountStatusTests(PostgresFixture postgres) : IClassFixture<Postgr
                 }
 
                 break;
+            case "aiLockLifted":
+                await ExecuteAsync(api, device, "aiLock");
+                break;
         }
     }
 
-    private static async Task ExecuteAsync(ApiHost api, SyncTestDevice device, string change)
+    private async Task ExecuteAsync(ApiHost api, SyncTestDevice device, string change)
     {
         switch (change)
         {
@@ -610,6 +650,10 @@ public class AccountStatusTests(PostgresFixture postgres) : IClassFixture<Postgr
                     RevenueCatSteps.CreateSubscription("sub2", 0, 30)
                 );
                 await RevenueCatSteps.RefreshAsync(api, device.AuthUserId);
+                break;
+            case "aiLock" or "aiLockLifted":
+                var admin = await AdminSettingSteps.SignInAdminAsync(api, connectionString);
+                await admin.ChangeAiLockAsync(device.AccountId, change == "aiLock").SucceedAsync();
                 break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(change), change, "The theory has no change with this name.");

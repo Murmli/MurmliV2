@@ -121,6 +121,6 @@ internal static class AdminAccountEndpoints
             : TypedResults.Problem(statusCode: StatusCodes.Status404NotFound, type: ProblemTypes.AccountNotFound);
 
     // PostgreSQL text cannot store '\0'
-    private static string? FindReason(string? reason) =>
+    public static string? FindReason(string? reason) =>
         reason?.Trim() is { Length: > 0 and <= MaximumReasonLength } trimmed && !trimmed.Contains('\0') ? trimmed : null;
 }

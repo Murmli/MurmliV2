@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Murmli.Backend.Api.Extensions;
 using Murmli.Backend.Billing.Credits;
@@ -34,9 +35,15 @@ internal sealed class AdminAccountReader(MurmliDbContext context, CreditLedger c
         return new AdminAccountSearchResponse(await CreateResponsesAsync([.. users.Take(MaximumHits)], cancellationToken), users.Count > MaximumHits);
     }
 
-    public async Task<IReadOnlyList<AdminAccountNameResponse>> ListAdminsAsync(CancellationToken cancellationToken = default) =>
+    public Task<IReadOnlyList<AdminAccountNameResponse>> ListAdminsAsync(CancellationToken cancellationToken = default) =>
+        ListAsync(user => user.Roles.Contains(UserRole.Admin), cancellationToken);
+
+    public Task<IReadOnlyList<AdminAccountNameResponse>> ListAiLockedAsync(CancellationToken cancellationToken = default) =>
+        ListAsync(user => user.IsAiLocked, cancellationToken);
+
+    private async Task<IReadOnlyList<AdminAccountNameResponse>> ListAsync(Expression<Func<User, bool>> predicate, CancellationToken cancellationToken) =>
         await ActiveUsers
-            .Where(user => user.Roles.Contains(UserRole.Admin))
+            .Where(predicate)
             .OrderBy(user => user.DisplayName)
             .ThenBy(user => user.CreatedAt)
             .ThenBy(user => user.Id)

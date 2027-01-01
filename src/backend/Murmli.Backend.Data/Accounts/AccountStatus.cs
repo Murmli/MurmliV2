@@ -13,4 +13,6 @@ public class AccountStatus : SyncRecord
     public string Reason { get; set; } = "";
 
     public bool IsRefundLocked { get; set; }
+
+    public bool IsAiLocked { get; set; }
 }

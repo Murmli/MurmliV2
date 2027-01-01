@@ -16,5 +16,6 @@ internal sealed class AccountStatusConfiguration : IEntityTypeConfiguration<Acco
         builder.Property(status => status.MayTakeOverOwnership).HasColumnName("may_take_over_ownership");
         builder.Property(status => status.Reason).HasColumnName("reason");
         builder.Property(status => status.IsRefundLocked).HasColumnName("is_refund_locked");
+        builder.Property(status => status.IsAiLocked).HasColumnName("is_ai_locked").HasDefaultValue(false);
     }
 }

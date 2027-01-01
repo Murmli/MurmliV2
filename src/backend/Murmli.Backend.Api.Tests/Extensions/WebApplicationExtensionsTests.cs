@@ -283,8 +283,13 @@ public class WebApplicationExtensionsTests(PostgresFixture postgres) : IClassFix
         AssertDescribedOperation(readRole, ["200", "400", "403", "404", "410", "503"]);
         var changeRole = paths.GetProperty(AdminRoleSteps.ChangesPath).GetProperty("post");
         AssertDescribedOperation(changeRole, ["200", "400", "403", "404", "409", "410", "503"]);
+        AssertDescribedOperation(paths.GetProperty(AdminAiLockSteps.AiLockedPath).GetProperty("get"), ["200", "403", "503"]);
+        var readAiLock = paths.GetProperty(AdminAiLockSteps.LockPath).GetProperty("post");
+        AssertDescribedOperation(readAiLock, ["200", "400", "403", "404", "410", "503"]);
+        var changeAiLock = paths.GetProperty(AdminAiLockSteps.ChangesPath).GetProperty("post");
+        AssertDescribedOperation(changeAiLock, ["200", "400", "403", "404", "409", "410", "503"]);
         Assert.All(
-            [searchAccounts, readCredits, correctCredits, readRole, changeRole],
+            [searchAccounts, readCredits, correctCredits, readRole, changeRole, readAiLock, changeAiLock],
             operation => Assert.True(operation.GetProperty("requestBody").GetProperty("content").TryGetProperty("application/json", out _))
         );
         var schemas = document.RootElement.GetProperty("components").GetProperty("schemas");
@@ -297,6 +302,8 @@ public class WebApplicationExtensionsTests(PostgresFixture postgres) : IClassFix
         Assert.True(schemas.TryGetProperty("AdminAccountListResponse", out _));
         Assert.True(schemas.TryGetProperty("AdminRoleResponse", out _));
         Assert.True(schemas.TryGetProperty("AdminRoleChangeRequest", out _));
+        Assert.True(schemas.TryGetProperty("AdminAiLockResponse", out _));
+        Assert.True(schemas.TryGetProperty("AdminLockChangeRequest", out _));
         Assert.True(schemas.TryGetProperty("AiModelPriceListResponse", out _));
         Assert.True(schemas.TryGetProperty("AiModelPriceAdditionRequest", out _));
         Assert.True(schemas.TryGetProperty("AiModelPriceChangeRequest", out _));
