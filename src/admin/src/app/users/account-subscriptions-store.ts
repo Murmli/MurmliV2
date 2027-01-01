@@ -1,4 +1,3 @@
-import { HttpClient } from "@angular/common/http";
 import { DestroyRef, inject } from "@angular/core";
 import {
 	patchState,
@@ -7,15 +6,12 @@ import {
 	withMethods,
 	withState,
 } from "@ngrx/signals";
-import { firstValueFrom } from "rxjs";
-import { CONFIGURATION } from "../configuration";
 import { hasProblemType } from "../shared/problem-type";
 import type {
 	AccountSubscriptions,
 	RefreshedAccountSubscriptions,
 	Subscription,
 } from "./account";
-import { isAccountMissing } from "./account-missing";
 import { AccountStore } from "./account-store";
 
 interface AccountSubscriptionsState {
@@ -44,17 +40,8 @@ export const AccountSubscriptionsStore = signalStore(
 		(
 			store,
 			accountStore = inject(AccountStore),
-			http = inject(HttpClient),
-			url = `${inject(CONFIGURATION).apiOrigin}/v1/admin/accounts`,
 			destroyRef = inject(DestroyRef),
 		) => {
-			const request = <Answer>(path: string) =>
-				firstValueFrom(
-					http.post<Answer>(`${url}/${path}`, {
-						accountId: accountStore.account()?.accountId,
-					}),
-				);
-
 			function show(
 				{ account, subscriptions }: AccountSubscriptions,
 				status: AccountSubscriptionsState["status"],
@@ -63,27 +50,17 @@ export const AccountSubscriptionsStore = signalStore(
 				patchState(store, { subscriptions, status });
 			}
 
-			function fail(
-				error: unknown,
-				status: AccountSubscriptionsState["status"],
-			): void {
-				if (isAccountMissing(error)) {
-					accountStore.markMissing();
-				}
-				patchState(store, { status });
-			}
-
 			return {
 				/** Never fails, the outcome is in the signals. */
 				async load(): Promise<void> {
 					patchState(store, { status: "loading" });
 					try {
 						show(
-							await request<AccountSubscriptions>("subscriptions"),
+							await accountStore.post<AccountSubscriptions>("subscriptions"),
 							"loaded",
 						);
-					} catch (error) {
-						fail(error, "not-loaded");
+					} catch {
+						patchState(store, { status: "not-loaded" });
 					}
 				},
 				/** Never fails, the outcome is in the signals. Makes the API ask RevenueCat, a repetition books nothing twice. */
@@ -93,17 +70,17 @@ export const AccountSubscriptionsStore = signalStore(
 					}
 					patchState(store, { status: "refreshing" });
 					try {
-						const answer = await request<RefreshedAccountSubscriptions>(
-							"subscription-refreshes",
-						);
+						const answer =
+							await accountStore.post<RefreshedAccountSubscriptions>(
+								"subscription-refreshes",
+							);
 						show(answer, answer.subscriptionChanged ? "changed" : "unchanged");
 					} catch (error) {
-						fail(
-							error,
-							hasProblemType(error, "store-unavailable")
+						patchState(store, {
+							status: hasProblemType(error, "store-unavailable")
 								? "unavailable"
 								: "not-refreshed",
-						);
+						});
 					}
 				},
 			};
