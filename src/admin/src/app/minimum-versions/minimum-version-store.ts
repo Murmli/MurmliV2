@@ -25,16 +25,8 @@ export const MinimumVersionStore = signalStore(
 				);
 
 		return {
-			/** The page can be older than the database. */
-			async checkUnchanged({
-				platform,
-				minimumVersion,
-			}: PlatformMinimumVersion): Promise<MinimumVersionFailure> {
-				if (!(await store._refresh())) {
-					return "not-loaded";
-				}
-				return holds(platform, minimumVersion) ? "unchanged" : "conflict";
-			},
+			checkUnchanged: ({ platform, minimumVersion }: PlatformMinimumVersion) =>
+				store._checkUnchanged(() => holds(platform, minimumVersion)),
 			/** Only if the database still holds the minimum version that the person has seen. */
 			change(
 				{

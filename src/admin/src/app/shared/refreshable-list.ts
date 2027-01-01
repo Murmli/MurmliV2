@@ -47,6 +47,13 @@ export function withRefreshableList<List>(path: string) {
 					patchState(store, { isRefreshing: false });
 				}
 			},
+			/** For an entry that changes nothing. The page can be older than the database. */
+			async _checkUnchanged(holds: () => boolean) {
+				if (!(await store._refresh())) {
+					return "not-loaded";
+				}
+				return holds() ? "unchanged" : "conflict";
+			},
 		})),
 	);
 }
