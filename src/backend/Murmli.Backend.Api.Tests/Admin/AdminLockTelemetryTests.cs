@@ -8,13 +8,16 @@ using OpenTelemetry.Metrics;
 namespace Murmli.Backend.Api.Tests.Admin;
 
 [Collection<TelemetryCollection>]
-public class AdminAccountLockTelemetryTests(PostgresFixture postgres)
+public class AdminLockTelemetryTests(PostgresFixture postgres)
 {
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task AccountLockEndpoints_StoredRefusedAndFailed_WriteNeitherReasonsNorNamesNorAccountsIntoUrls(bool recordSensitiveData)
+    [InlineData("ai", false)]
+    [InlineData("ai", true)]
+    [InlineData("account", false)]
+    [InlineData("account", true)]
+    public async Task LockEndpoints_StoredRefusedAndFailed_WriteNeitherReasonsNorNamesNorAccountsIntoUrls(string kind, bool recordSensitiveData)
     {
+        var adminLock = kind == "ai" ? AdminLock.Ai : AdminLock.Account;
         const string reason = "sentinel reason 4711";
         string[] names = ["Sentinel Nightingale", "Sentinel Woodpecker"];
         var activities = new List<Activity>();
@@ -35,22 +38,24 @@ public class AdminAccountLockTelemetryTests(PostgresFixture postgres)
             var admin = await AdminSettingSteps.SignInAdminAsync(api, connectionString);
             await admin.SetDisplayNameAsync(names[0]).SucceedAsync();
             accountId = (await AdminAccountSteps.SignInAsync(api, names[1])).AccountId;
-            await admin.ChangeAccountLockAsync(accountId, isLocked: true, reason).SucceedAsync();
-            await admin.ChangeAccountLockAsync(accountId, isLocked: true, reason).FailAsync(HttpStatusCode.Conflict, TestProblemTypes.AccountLockChanged);
+            await admin.ChangeLockAsync(adminLock, accountId, isLocked: true, reason).SucceedAsync();
+            await admin
+                .ChangeLockAsync(adminLock, accountId, isLocked: true, reason)
+                .FailAsync(HttpStatusCode.Conflict, adminLock.ChangedProblemType);
             await new DatabaseAdministration(connectionString).FailWritesAsync(
-                "identity.account_lock_changes",
+                adminLock.ChangesTable,
                 "INSERT",
                 "true",
                 PostgresErrorCodes.RaiseException
             );
-            using (var response = await admin.ChangeAccountLockAsync(accountId, isLocked: false, reason))
+            using (var response = await admin.ChangeLockAsync(adminLock, accountId, isLocked: false, reason))
             {
                 Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
             }
 
-            var change = Assert.Single((await admin.ReadAccountLockAsync(accountId)).Changes);
+            var change = Assert.Single((await admin.ReadLockAsync(adminLock, accountId)).Changes);
             Assert.Equal((reason, names[0]), (change.Reason, change.ChangedBy));
-            Assert.Equal(names[1], Assert.Single(await admin.ReadLockedAccountsAsync()).DisplayName);
+            Assert.Equal(names[1], Assert.Single(await admin.ReadLockedAccountsAsync(adminLock)).DisplayName);
             api.FlushMetrics();
         }
 
@@ -58,7 +63,7 @@ public class AdminAccountLockTelemetryTests(PostgresFixture postgres)
             .Where(activity => activity.GetTagItem("url.path") is string path && path.StartsWith("/v1/admin/accounts", StringComparison.Ordinal))
             .ToList();
         Assert.Equal(
-            [AdminAccountLockSteps.LockPath, AdminAccountLockSteps.ChangesPath, AdminAccountLockSteps.LockedPath],
+            [adminLock.LockPath, adminLock.ChangesPath, adminLock.ListPath],
             requests.Select(request => (string)request.GetTagItem("url.path")!).Distinct().Order(StringComparer.Ordinal)
         );
         Assert.All(requests, request => Assert.Null(request.GetTagItem("url.query")));
