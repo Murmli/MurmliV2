@@ -1,0 +1,9 @@
+@if (store.isPaused()) {
+	<p appMessage="warning" class="warning-box mb-6">
+		Die KI pausiert für alle Konten. <a class="link whitespace-nowrap" routerLink="/ki-pause">Zur KI-Pause</a>
+	</p>
+} @else if (store.hasFailed()) {
+	<p role="alert" appMessage="error" class="mb-6">
+		Ob die KI gerade pausiert, konnte nicht geprüft werden. <a class="link whitespace-nowrap" routerLink="/ki-pause">Zur KI-Pause</a>
+	</p>
+}

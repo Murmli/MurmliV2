@@ -151,7 +151,7 @@ Im Code:
 
 ## KI pausieren
 
-Ein Mensch mit Zugang zum Admin-Bereich kann die KI für alle Konten zugleich pausieren und wieder starten ([#493](https://github.com/Murmli/MurmliV2/issues/493)), ohne Deploy, über die Endpunkte in [api.md](api.md#pause-der-ki), je mit einer Begründung. Agents tun das nur lokal und in Tests. Eine Frist hat die Pause nicht.
+Ein Mensch mit Zugang zum Admin-Bereich kann die KI für alle Konten zugleich pausieren und wieder starten ([#493](https://github.com/Murmli/MurmliV2/issues/493)), ohne Deploy, auf der Seite [KI-Pause](admin.md#ki-pause) oder über die Endpunkte in [api.md](api.md#pause-der-ki), je mit einer Begründung. Agents tun das nur lokal und in Tests. Eine Frist hat die Pause nicht.
 
 - Während der Pause startet für kein Konto ein neuer Auftrag, gleich für welche Funktion der KI, und nichts wird abgebucht.
 - Ein schon gestarteter Auftrag läuft zu Ende, samt seinen Wiederholungen und der Rückbuchung. Als gestartet gilt auch einer, dessen Abbuchung im Augenblick der Pause gerade festgeschrieben wird.
