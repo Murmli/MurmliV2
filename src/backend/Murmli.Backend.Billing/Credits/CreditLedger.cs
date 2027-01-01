@@ -119,17 +119,7 @@ public sealed class CreditLedger
                 && booking.Amount != 0
                 && (booking.ActionKind == null || booking.OrderingAccountId == accountId)
             );
-        if (before is not null)
-        {
-            bookings = bookings.Where(booking =>
-                EF.Functions.LessThan(ValueTuple.Create(booking.BookedAt, booking.Id), ValueTuple.Create(before.BookedAt, before.Id))
-            );
-        }
-
-        return await bookings
-            .OrderByDescending(booking => booking.BookedAt)
-            .ThenByDescending(booking => booking.Id)
-            .Take(count)
+        return await TakePage(bookings, before, count)
             // As stored: a kind that only a newer version knows must not fail the whole page
             .Select(booking => new CreditBookingEntry(
                 booking.Id,
@@ -702,6 +692,18 @@ public sealed class CreditLedger
 
     private CreditOperation CreateOperation(Guid accountId, string operationId) =>
         new(accountId, operationId, Guid.NewGuid(), timeProvider.GetUtcNow().TruncateToMilliseconds());
+
+    private static IQueryable<CreditBooking> TakePage(IQueryable<CreditBooking> bookings, CreditBookingPosition? before, int count)
+    {
+        if (before is not null)
+        {
+            bookings = bookings.Where(booking =>
+                EF.Functions.LessThan(ValueTuple.Create(booking.BookedAt, booking.Id), ValueTuple.Create(before.BookedAt, before.Id))
+            );
+        }
+
+        return bookings.OrderByDescending(booking => booking.BookedAt).ThenByDescending(booking => booking.Id).Take(count);
+    }
 
     private static IEnumerable<CreditLot> InOrderOfUse(IEnumerable<CreditLot> lots) =>
         lots.OrderBy(lot => lot.ExpiresAt is null).ThenBy(lot => lot.ExpiresAt).ThenBy(lot => lot.CreatedAt).ThenBy(lot => lot.Id);
