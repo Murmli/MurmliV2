@@ -23,7 +23,9 @@ class PurchasesGateway {
     await Purchases.configure(
       PurchasesConfiguration(apiKey)
         ..appUserID = accountId
-        ..preferredUILocaleOverride = languageCode,
+        ..preferredUILocaleOverride = languageCode
+        ..deviceIdentifierCollectionMode =
+            DeviceIdentifierCollectionMode.manualOnly,
     );
   });
 

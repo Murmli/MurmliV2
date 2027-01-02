@@ -24,8 +24,8 @@ void main() {
         });
   });
 
-  test('configuring silences the log of the SDK first and passes the account '
-      'and the language', () async {
+  test('configuring silences the log of the SDK first, passes the account and '
+      'the language and sends no device identifier', () async {
     await gateway.configure(
       apiKey: 'key',
       accountId: 'account',
@@ -42,6 +42,7 @@ void main() {
         containsPair('apiKey', 'key'),
         containsPair('appUserId', 'account'),
         containsPair('preferredUILocaleOverride', 'de'),
+        containsPair('deviceIdentifierCollectionMode', 'MANUAL_ONLY'),
       ),
     );
   });
