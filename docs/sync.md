@@ -1607,6 +1607,7 @@ Ersetzt ist nur, was ein echtes Gerät, die Oberfläche oder `auth` bräuchte, d
 | Einstellungen | `InMemorySharedPreferencesAsync` je Gerät | Sie brauchen die Plattform eines Geräts. |
 | Datenbankdatei | Datenbank im Speicher (`NativeDatabase.memory()`) | Kein Gerät schreibt auf die Platte; Schema und Datenbankcode sind die der App. |
 | Netzstatus | immer verbunden | Er kommt von der Plattform eines Geräts. |
+| SDK von RevenueCat | `FakePurchasesGateway` am `purchasesGatewayProvider`, je Prozess ein neues | Es braucht die Plattform eines Geräts. Die App liest es beim Löschen des Kontos. |
 | Netz eines Geräts, das offline ist | Die Adapter von API und `auth` lassen jede Anfrage vor dem Senden mit einem Verbindungsfehler scheitern | Der Netzstatus allein hält keine Runde auf, und der Server darf von einem Gerät ohne Netz nichts sehen. |
 | Netz mit Störungen | Der `RedirectingApiAdapter` verliert, kürzt oder verfälscht einzelne Anfragen an `/v1/sync` und ihre Antworten | Eine echte Verbindung bricht nicht auf Abruf und nicht bei jedem Lauf an derselben Stelle ab. `failed` und `accepted` liefert der Server in einem Lauf von selbst nicht. |
 | Netz mit Störungen beim Teilen | Der `RedirectingApiAdapter` verliert einzelne Anfragen der [Vorgänge des Teilens](#vorgänge-des-teilens) oder ihre Antworten | Wie bei `/v1/sync`. Nur so wiederholt die App einen Vorgang, den der Server schon ausgeführt hat. |

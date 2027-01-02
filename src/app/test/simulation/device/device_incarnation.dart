@@ -13,6 +13,7 @@ import 'package:app/app/core/flavor/flavor.dart';
 import 'package:app/app/core/flavor/flavor_provider.dart';
 import 'package:app/app/core/logging/talker_provider.dart';
 import 'package:app/app/core/network/network_available_provider.dart';
+import 'package:app/app/core/purchases/sdk/purchases_gateway_provider.dart';
 import 'package:app/app/core/storage/preference_keys.dart';
 import 'package:app/app/core/storage/shared_preferences_provider.dart';
 import 'package:app/app/core/sync/data_types/sync_data_types_provider.dart';
@@ -27,6 +28,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
+import '../../helpers/fakes/purchases_gateway.dart';
 import '../environment/accounts/fake_auth.dart';
 import '../environment/network/redirecting_api_adapter.dart';
 import '../environment/sharing/sharing_request_tracker.dart';
@@ -80,6 +82,7 @@ class DeviceIncarnation {
         talkerProvider.overrideWithValue(device.talker),
         crashReporterProvider.overrideWithValue(device.crashReporter),
         appDatabaseProvider.overrideWithValue(device.database),
+        purchasesGatewayProvider.overrideWithValue(FakePurchasesGateway()),
         flavorProvider.overrideWithValue(Flavor.local),
         networkAvailableProvider.overrideWithBuild((_, _) => true),
         appClockProvider.overrideWithValue(Clock(device.readClock)),
