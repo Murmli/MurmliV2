@@ -13,6 +13,7 @@ class FakePurchasesGateway implements PurchasesGateway {
   String? customerId;
   bool anonymous = false;
   PurchasesFailure? failure;
+  PurchasesFailure? languageFailure;
 
   /// Holds back the end of the next log-ins.
   Completer<void>? pendingLogIn;
@@ -24,9 +25,11 @@ class FakePurchasesGateway implements PurchasesGateway {
 
   /// What the server would answer, [subscription] while `null`.
   CustomerSubscription? freshSubscription;
+  CustomerSubscription? _lastReported;
   final _listeners = <void Function(CustomerSubscription)>[];
 
   void report(CustomerSubscription subscription) {
+    _lastReported = subscription;
     for (final listener in _listeners.toList()) {
       listener(subscription);
     }
@@ -77,12 +80,19 @@ class FakePurchasesGateway implements PurchasesGateway {
   }
 
   @override
-  Future<void> setLanguage(String languageCode) async =>
-      _record('language $languageCode');
+  Future<void> setLanguage(String languageCode) async {
+    _record('language $languageCode');
+    if (languageFailure case final failure?) {
+      throw failure;
+    }
+  }
 
   @override
   void Function() listen(void Function(CustomerSubscription) onChange) {
     _listeners.add(onChange);
+    if (_lastReported case final subscription?) {
+      onChange(subscription);
+    }
     return () => _listeners.remove(onChange);
   }
 

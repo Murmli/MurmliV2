@@ -83,6 +83,43 @@ void main() {
     expect(setup.state(), setup.usableWith(setup.gateway.subscription));
   });
 
+  test('a report about the first account never shows for the '
+      'second', () async {
+    await setup.start();
+    await setup.signInAs('a');
+    final reported = subscribed(requestedAt: setup.now);
+    setup.gateway.report(reported);
+    expect(setup.state(), setup.usableWith(reported));
+    await setup.session().signOut();
+
+    setup.gateway
+      ..pendingLogIn = Completer()
+      ..subscription = CustomerSubscription(
+        requestedAt: setup.now.subtract(const Duration(days: 1)),
+      );
+    await setup.signInAs('b');
+    expect(setup.state(), loadingAccount);
+
+    setup.gateway.pendingLogIn!.complete();
+    await pumpEventQueue();
+    expect(setup.state(), setup.usableWith(setup.gateway.subscription));
+  });
+
+  test('a language that the SDK rejects does not keep the second account from '
+      'logging in', () async {
+    await setup.start();
+    await setup.signInAs('a');
+    await setup.session().signOut();
+
+    setup.gateway
+      ..calls.clear()
+      ..languageFailure = networkFailure;
+    await setup.signInAs('b');
+
+    expect(setup.gateway.calls, ['language de', 'logIn b']);
+    expect(setup.state(), setup.usableWith(setup.gateway.subscription));
+  });
+
   test('a failed log-in leaves the SDK unusable until an occasion repeats '
       'it', () async {
     await setup.start();
