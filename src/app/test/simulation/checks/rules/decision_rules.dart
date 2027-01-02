@@ -1,5 +1,6 @@
 import 'package:app/app/core/sync/protocol/sync_response.dart';
 
+import '../../recording/account_access/account_access_history.dart';
 import '../../recording/sync_book.dart';
 import '../expected_rows.dart';
 import '../expected_state.dart';
@@ -106,30 +107,50 @@ class DecisionRules {
       response.results.forEach(_rememberList);
 
   /// Has to see every answered exchange of all devices in their order, or
-  /// first [noteLists] all whose order is unknown.
+  /// first [noteLists] all whose order is unknown. The server reads the rights
+  /// once per request, so a single one of the [accountAccesses] has to explain
+  /// everything it decided anew.
   List<String> judge(
     SyncExchange exchange,
     RecordedResponse response, {
     required AnswerAccess access,
+    required Set<AccountAccess> accountAccesses,
   }) {
     final failures = <String>[];
     if (exchange.parkedCommand case final parked? when parked.isListCreation) {
       _parkedListIds.add(parked.scopeId);
     }
+    final shownRights = {
+      for (final result in response.results)
+        if (_isNewDecision(result)) ?_shownRight(result),
+    };
+    final possibleRights = {
+      for (final possible in accountAccesses) possible.mayWrite,
+    };
+    final explainingRight = possibleRights
+        .where((mayWrite) => shownRights.every((shown) => shown == mayWrite))
+        .firstOrNull;
+    if (explainingRight == null && possibleRights.length > 1) {
+      failures.add(
+        'decisions: ${exchange.deviceName}: no single right to write explains '
+        'all results of the answer',
+      );
+    }
+    final mayWrite = explainingRight ?? possibleRights.first;
     final lostListIds = {..._lostListIds};
     for (final (index, result) in response.results.indexed) {
       final RecordedResult(:command, :status, :reason) = result;
-      if (!result.isFinal ||
-          result.isRepetition ||
-          !_memory.decidedCommandIds.add(command.id)) {
+      if (!_isNewDecision(result)) {
         continue;
       }
+      _memory.decidedCommandIds.add(command.id);
       final scopeAccess = access.beforeResults[index];
       if (_findViolation(
             result,
             response.serverTime,
             lostListIds: lostListIds,
             access: scopeAccess,
+            mayWrite: mayWrite,
           )
           case final violation?) {
         failures.add(
@@ -186,11 +207,28 @@ class DecisionRules {
     return failures;
   }
 
+  bool _isNewDecision(RecordedResult result) =>
+      result.isFinal &&
+      !result.isRepetition &&
+      !_memory.decidedCommandIds.contains(result.command.id);
+
+  /// Whether the server took the account for one that may write, or null if the
+  /// result does not depend on it.
+  bool? _shownRight(RecordedResult result) =>
+      switch ((result.status, result.reason)) {
+        _ when result.command.isListDeletion => null,
+        (SyncResultStatus.applied || SyncResultStatus.ignored, _) ||
+        (_, SyncRejectionReason.noAccess) => true,
+        (_, SyncRejectionReason.accountMayNotWrite) => false,
+        _ => null,
+      };
+
   String? _findViolation(
     RecordedResult result,
     int serverTime, {
     required Set<String> lostListIds,
     required ScopeAccess access,
+    required bool mayWrite,
   }) {
     final RecordedResult(:command, :reason) = result;
     final isRejected = result.status == SyncResultStatus.rejected;
@@ -202,6 +240,11 @@ class DecisionRules {
       return _excusedCommandIds.contains(command.id)
           ? null
           : 'although the clock of its device was corrected';
+    }
+    if (!mayWrite && !command.isListDeletion) {
+      return reason == SyncRejectionReason.accountMayNotWrite
+          ? null
+          : 'although the account may not write';
     }
     if (!isRejected) {
       return isAllowedWith(access, result)

@@ -1,5 +1,6 @@
 import '../../environment/network_fault.dart';
 import '../../environment/sharing/sharing_gate.dart';
+import '../../recording/account_access/account_access_history.dart';
 import '../../recording/membership/membership_operation.dart';
 
 /// What the device shows at the end of an operation on a shared list.
@@ -24,6 +25,13 @@ enum SharingOutcome {
   offerGone,
   invitationEnded,
   invitationExpired,
+
+  /// The device knows that the account lacks the right.
+  rightMissing,
+
+  /// The server rejected the operation for a right the account has as far as
+  /// the device knows.
+  lossUnknown,
 }
 
 /// One operation of a device from the tap to its [outcome], with everything it
@@ -45,6 +53,9 @@ class SharingAttempt {
     this.roundFault,
     this.repeatsAfterFailure = false,
     this.isOffline = false,
+    this.begin = 0,
+    this.rightsBefore,
+    this.rightsAfter,
   });
 
   final String deviceName;
@@ -82,4 +93,11 @@ class SharingAttempt {
 
   final bool repeatsAfterFailure;
   final bool isOffline;
+
+  /// The tick before its first request.
+  final int begin;
+
+  /// Those the device had stored, null if it knew none and the server decides.
+  final AccountAccess? rightsBefore;
+  final AccountAccess? rightsAfter;
 }

@@ -5,6 +5,7 @@ import 'package:app/app/features/shopping_list/models/sharing/members/membership
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../checks/membership/sharing_attempt.dart';
+import '../../device/device_sharing.dart';
 import '../../device/simulated_device.dart';
 import '../../environment/sharing/sharing_gate.dart';
 import '../../recording/membership/membership_operation.dart';
@@ -79,6 +80,8 @@ class SharingActions {
     );
     final previousCount = _book.membershipOperations.length;
     final isOffline = device.isOffline;
+    final rightsBefore = await device.sharing.readKnownRights();
+    final begin = _book.takeTick();
     final roundFault = round == null ? null : device.armedFault.arm(round);
     final (result, requestFault) = await _run(
       device,
@@ -108,6 +111,9 @@ class SharingActions {
       roundFault: effectiveRoundFault,
       repeatsAfterFailure: isRepeated,
       isOffline: isOffline,
+      begin: begin,
+      rightsBefore: rightsBefore,
+      rightsAfter: await device.sharing.readKnownRights(),
     );
     _counts.addAttempt(attempt);
     return attempt;
@@ -263,9 +269,12 @@ class SharingActions {
         final failure = outcome.failure;
         return (
           (
-            outcome: failure == null
-                ? SharingOutcome.done
-                : _outcomeOfInvite(failure),
+            outcome: switch (failure) {
+              final failure? => _outcomeOfInvite(failure),
+              null when outcome.invitationId == null =>
+                SharingOutcome.rightMissing,
+              null => SharingOutcome.done,
+            },
             invitationId: outcome.invitationId,
             rememberedInvitationId: outcome.rememberedId,
             hasFailedToRead: failure?.step == InviteStep.load,
@@ -369,7 +378,7 @@ SharingOutcome _outcomeOfInvite(InviteFailure failure) =>
           SharingOutcome.invitationLimitReached,
         InviteFailureReason.unanswered => SharingOutcome.unanswered,
         InviteFailureReason.failed => SharingOutcome.failed,
-        InviteFailureReason.mayNotShare ||
+        InviteFailureReason.mayNotShare => SharingOutcome.lossUnknown,
         InviteFailureReason.rateLimited => _failAsUnreachable(failure.reason),
       };
 
@@ -395,6 +404,8 @@ SharingOutcome _outcomeOfChange(Enum? failure) => switch (failure) {
   MembershipChangeEnd.notOwner => SharingOutcome.notOwner,
   MembershipChangeEnd.ownerCannotLeave => SharingOutcome.ownerCannotLeave,
   MembershipChangeEnd.offerGone => SharingOutcome.offerGone,
+  MembershipChangeEnd.mayNotTakeOver => SharingOutcome.lossUnknown,
+  MembershipRestriction.rightMissing => SharingOutcome.rightMissing,
   _ => _failAsUnreachable(failure),
 };
 

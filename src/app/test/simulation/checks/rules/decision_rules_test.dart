@@ -1,6 +1,7 @@
 import 'package:app/app/core/sync/protocol/sync_response.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../recording/account_access/account_access_history.dart';
 import '../../recording/sync_book.dart';
 import '../membership/expected_membership.dart';
 import '../recorded_exchanges.dart';
@@ -42,6 +43,10 @@ void main() {
       rules.judge(
         exchange,
         exchange.response!,
+        accountAccesses: recorder.book.accountAccess.possibleDuring(
+          exchange.userName,
+          exchange.span,
+        ),
         access: (
           beforeResults: [
             for (final result in exchange.response!.results)
@@ -368,6 +373,203 @@ void main() {
         ),
         [contains('rejected noAccess without a cause')],
       );
+    });
+  });
+
+  group('right to write', () {
+    final rename = _rename(time: _serverTime);
+    final deletion = listCommand('delete', kind: 'delete', time: _serverTime);
+
+    List<String> judgeResult(
+      Json command,
+      String status, {
+      String? reason,
+      ScopeAccess? access,
+    }) => judge(
+      access: access,
+      commands: [command],
+      results: [resultOf(command, status, reason: reason)],
+    );
+
+    for (final (status, reason) in [
+      ('applied', null),
+      ('ignored', null),
+      ('rejected', 'noAccess'),
+    ]) {
+      test('judge_${reason ?? status}WithoutTheRight_IsReported', () {
+        recorder.changeAccess(withoutWriting);
+
+        expect(
+          judgeResult(
+            rename,
+            status,
+            reason: reason,
+            access: reason == null ? null : ScopeAccess.none,
+          ),
+          [contains('although the account may not write')],
+        );
+      });
+    }
+
+    test('judge_AccountMayNotWriteWithoutTheRight_IsJustified', () {
+      recorder.changeAccess(withoutWriting);
+
+      for (final access in ScopeAccess.values) {
+        final command = {...rename, 'id': access.name};
+        expect(
+          judgeResult(
+            command,
+            'rejected',
+            reason: 'accountMayNotWrite',
+            access: access,
+          ),
+          isEmpty,
+        );
+      }
+    });
+
+    test('judge_AccountMayNotWriteWithTheRight_IsReported', () {
+      recorder.changeAccess(withoutSharing);
+
+      expect(judgeResult(rename, 'rejected', reason: 'accountMayNotWrite'), [
+        contains('rejected accountMayNotWrite without a cause'),
+      ]);
+    });
+
+    test('judge_TooOldWithoutTheRight_DemandsTheReasonOfItsTime', () {
+      recorder.changeAccess(withoutWriting);
+      writeWithWrongClock('rename');
+      writeWithWrongClock('other');
+      final old = _rename(time: _earliestTime - 1);
+
+      expect(judgeResult(old, 'rejected', reason: 'tooOld'), isEmpty);
+      expect(
+        judgeResult(
+          {...old, 'id': 'other'},
+          'rejected',
+          reason: 'accountMayNotWrite',
+        ),
+        [contains('although its time demands tooOld')],
+      );
+    });
+
+    test('judge_DeletionOfAListWithoutTheRight_FollowsTheAccess', () {
+      recorder.changeAccess(withoutWriting);
+
+      for (final (access, status, reason) in [
+        (ScopeAccess.owner, 'applied', null),
+        (ScopeAccess.member, 'rejected', 'noAccess'),
+        (ScopeAccess.none, 'rejected', 'noAccess'),
+      ]) {
+        expect(
+          judgeResult(
+            {...deletion, 'id': access.name},
+            status,
+            reason: reason,
+            access: access,
+          ),
+          isEmpty,
+        );
+      }
+    });
+
+    for (final access in [ScopeAccess.owner, ScopeAccess.member]) {
+      test(
+        'judge_AccountMayNotWriteForDeletionBy_${access.name}_IsReported',
+        () {
+          recorder.changeAccess(withoutWriting);
+
+          expect(
+            judgeResult(
+              deletion,
+              'rejected',
+              reason: 'accountMayNotWrite',
+              access: access,
+            ),
+            [contains('rejected accountMayNotWrite without a cause')],
+          );
+        },
+      );
+    }
+
+    test('judge_RepeatedRejectionAfterTheRightReturned_IsJustified', () {
+      recorder.changeAccess(withoutWriting);
+      judgeResult(rename, 'rejected', reason: 'accountMayNotWrite');
+      recorder.changeAccess(fullAccountAccess);
+
+      expect(
+        judge(
+          commands: [rename],
+          results: [
+            repeatedResultOf(rename, 'rejected', reason: 'accountMayNotWrite'),
+          ],
+        ),
+        isEmpty,
+      );
+    });
+
+    group('change beside the request', () {
+      final second = {...rename, 'id': 'second'};
+      final old = {..._rename(time: _earliestTime - 1), 'id': 'old'};
+
+      List<String> judgeBesideChange(List<Json> commands, List<Json> results) {
+        recorder.overlap(() {
+          recorder.changeAccess(withoutWriting);
+          recorder.record(
+            commands: commands,
+            results: results,
+            serverTime: _serverTime,
+          );
+        });
+        return judgeRecorded(recorder.book.exchanges.last);
+      }
+
+      for (final (status, reason) in [
+        ('applied', null),
+        ('rejected', 'accountMayNotWrite'),
+      ]) {
+        test('judge_Both_${status}_IsJustified', () {
+          expect(
+            judgeBesideChange(
+              [rename, second],
+              [
+                resultOf(rename, status, reason: reason),
+                resultOf(second, status, reason: reason),
+              ],
+            ),
+            isEmpty,
+          );
+        });
+      }
+
+      test('judge_AppliedAndAccountMayNotWrite_IsReported', () {
+        expect(
+          judgeBesideChange(
+            [rename, second],
+            [
+              resultOf(rename, 'applied'),
+              resultOf(second, 'rejected', reason: 'accountMayNotWrite'),
+            ],
+          ),
+          contains(contains('no single right to write explains')),
+        );
+      });
+
+      test('judge_DeletionAndTooOldBesideARejection_TellNothing', () {
+        writeWithWrongClock('old');
+
+        expect(
+          judgeBesideChange(
+            [old, rename, deletion],
+            [
+              resultOf(old, 'rejected', reason: 'tooOld'),
+              resultOf(rename, 'rejected', reason: 'accountMayNotWrite'),
+              resultOf(deletion, 'applied'),
+            ],
+          ),
+          isEmpty,
+        );
+      });
     });
   });
 

@@ -1,6 +1,7 @@
 import 'package:app/app/core/database/app_database.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../recording/account_access/account_access_history.dart';
 import '../../recording/membership/membership_operation.dart';
 import '../../recording/order/event_span.dart';
 import '../device_observation.dart';
@@ -59,6 +60,90 @@ void main() {
     endBatch();
     overlaps.clear();
   }
+
+  group('rights of the account', () {
+    void inviteBesideChange({String? rejection}) {
+      final begin = recorder.book.takeTick();
+      recorder.changeAccess(withoutSharing);
+      recorder.operate(
+        anna,
+        MembershipOperationKind.createInvitation,
+        invitationId: rejection == null ? 'another invitation' : null,
+        rejection: rejection,
+        span: EventSpan(begin, recorder.book.takeTick()),
+      );
+    }
+
+    void rejoinByTheOtherInvitation({String? rejection}) => recorder.operate(
+      cleo,
+      MembershipOperationKind.join,
+      invitationId: 'another invitation',
+      rejection: rejection,
+    );
+
+    test('applied invitation beside the loss of the right counts', () {
+      inviteBesideChange();
+      rejoinByTheOtherInvitation();
+
+      expect(endBatch, returnsNormally);
+    });
+
+    test('rejected invitation beside the loss of the right does not count', () {
+      inviteBesideChange(rejection: 'account-may-not-share');
+      rejoinByTheOtherInvitation(rejection: 'invitation-not-found');
+
+      expect(endBatch, returnsNormally);
+    });
+
+    test('rejection beside the return of the right passes', () {
+      recorder.changeAccess(withoutSharing);
+      final begin = recorder.book.takeTick();
+      recorder.changeAccess(fullAccountAccess);
+      recorder.operate(
+        anna,
+        MembershipOperationKind.createInvitation,
+        rejection: 'account-may-not-share',
+        span: EventSpan(begin, recorder.book.takeTick()),
+      );
+
+      expect(endBatch, returnsNormally);
+    });
+
+    test('invitation begun after the loss of the right is reported', () {
+      recorder.changeAccess(withoutSharing);
+      recorder.operate(
+        anna,
+        MembershipOperationKind.createInvitation,
+        invitationId: 'another invitation',
+      );
+
+      expect(endBatch, reports(['account-may-not-share']));
+    });
+
+    test('a rejection for the right leaves open whether the list is there', () {
+      recorder.changeAccess(withoutSharing);
+      recorder.overlap(() {
+        recorder.operate(
+          anna,
+          MembershipOperationKind.createInvitation,
+          rejection: 'account-may-not-share',
+        );
+        recorder.answer(
+          anna,
+          commands: [deleteList],
+          scopes: [
+            personalBlock(
+              scopeId: 'personal scope of user 1',
+              access: withoutSharing,
+            ),
+          ],
+          removedScopes: [removedByOwnAccount],
+        );
+      });
+
+      expect(endBatch, returnsNormally);
+    });
+  });
 
   group('commands', () {
     for (final status in ['applied', 'rejected']) {
@@ -478,21 +563,17 @@ void main() {
     void lose() =>
         recorder.answer(ben, hasToken: true, removedScopes: [removed]);
 
-    DeviceObservation observedBen({List<SyncNoticeRow> notices = const []}) =>
-        observationOf(
-          ben,
-          snapshot: emptySnapshot()
-            ..['sync_scopes']!['personal scope of user 2'] = {
-              'scopeId': 'personal scope of user 2',
-              'kind': 'personal',
-            }
-            ..['account_profiles']!['personal scope of user 2'] = {
-              'scopeId': 'personal scope of user 2',
-              'displayName': 'Ben',
-              'displayNameConfirmed': false,
-            },
-          notices: notices,
-        );
+    DeviceObservation observedBen({List<SyncNoticeRow> notices = const []}) {
+      const scopeId = 'personal scope of user 2';
+      final snapshot = emptySnapshot();
+      addPersonalRows(snapshot, scopeId);
+      snapshot['account_profiles']![scopeId] = {
+        'scopeId': scopeId,
+        'displayName': 'Ben',
+        'displayNameConfirmed': false,
+      };
+      return observationOf(ben, snapshot: snapshot, notices: notices);
+    }
 
     test('checkBatch_NoticeOfAnOverlappingRemoval_IsDemanded', () {
       recorder.overlap(() {

@@ -3,6 +3,7 @@ import 'package:app/app/core/sync/protocol/sync_response.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../device/device_snapshot.dart';
+import '../../recording/account_access/account_access_history.dart';
 import '../../recording/membership/membership_operation.dart';
 import '../expected_rows.dart';
 import 'expected_member.dart';
@@ -425,8 +426,13 @@ class ExpectedMembership {
 
   /// Fails unless the server decided as the rules demand it, and otherwise
   /// carries the operation out. With [isScopeMissing] it came before the
-  /// creation or after the deletion of its scope.
-  void apply(MembershipOperation operation, {bool isScopeMissing = false}) {
+  /// creation or after the deletion of its scope. The server found the
+  /// [accountAccess] of the user.
+  void apply(
+    MembershipOperation operation, {
+    required AccountAccess accountAccess,
+    bool isScopeMissing = false,
+  }) {
     final MembershipOperation(
       :deviceName,
       :userName,
@@ -446,7 +452,11 @@ class ExpectedMembership {
       );
     }
     final demanded = decision == null
-        ? rejectionOf(operation, isScopeMissing: isScopeMissing)
+        ? rejectionOf(
+            operation,
+            accountAccess: accountAccess,
+            isScopeMissing: isScopeMissing,
+          )
         : decision.rejection;
     if (rejection != demanded) {
       fail(
@@ -532,6 +542,7 @@ class ExpectedMembership {
   /// server decides whether a member who joined again still has the former id.
   String? rejectionOf(
     MembershipOperation operation, {
+    required AccountAccess accountAccess,
     required bool isScopeMissing,
   }) {
     final MembershipOperation(
@@ -565,7 +576,11 @@ class ExpectedMembership {
       case MembershipOperationKind.leave:
         return isOwner ? 'owner-cannot-leave' : null;
       case MembershipOperationKind.acceptOwnershipOffer:
-        return own.isOwnershipOffered ? null : 'ownership-offer-not-found';
+        return !own.isOwnershipOffered
+            ? 'ownership-offer-not-found'
+            : !accountAccess.mayTakeOverOwnership
+            ? 'account-may-not-take-over-ownership'
+            : null;
       case MembershipOperationKind.declineOwnershipOffer:
         return null;
       case MembershipOperationKind.createInvitation:
@@ -582,6 +597,8 @@ class ExpectedMembership {
         break;
     }
     return switch (kind) {
+      MembershipOperationKind.createInvitation when !accountAccess.mayShare =>
+        'account-may-not-share',
       MembershipOperationKind.createInvitation
           when _validInvitationCount(scopeId, serverTime) >=
               _maxValidInvitationsPerScope =>

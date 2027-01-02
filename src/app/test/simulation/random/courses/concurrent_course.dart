@@ -109,6 +109,7 @@ class ConcurrentCourse extends RunCourse {
     // Also waits for the others when one fails.
     await Future.wait([
       _takeServerEvents(batch),
+      _takeAccountAccessChanges(batch),
       for (final device in devices)
         _takeDeviceSteps(device, batch.stepsOf(device, devices)),
     ]);
@@ -136,6 +137,18 @@ class ConcurrentCourse extends RunCourse {
         await _noteFailure(
           '$origin, server',
           () => takeServerEvent(serverEvent, origin: origin),
+        );
+      }
+    }
+  }
+
+  Future<void> _takeAccountAccessChanges(StepBatch batch) async {
+    for (final drawn in batch.steps) {
+      if (drawn.accountAccess case final accountAccess?) {
+        final origin = 'step ${drawn.number}';
+        await _noteFailure(
+          '$origin, rights',
+          () => changeAccountAccess(accountAccess, origin: origin),
         );
       }
     }

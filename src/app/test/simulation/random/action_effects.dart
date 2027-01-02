@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:app/app/core/database/app_database.dart';
 import 'package:app/app/features/settings/app_language.dart';
+import 'package:app/app/features/settings/sync/account_settings_data_type.dart';
 import 'package:app/app/features/shopping_list/models/categories/market_category.dart';
 import 'package:app/app/features/shopping_list/models/items/new_shopping_item.dart';
 import 'package:app/app/features/shopping_list/models/items/shopping_item.dart';
@@ -9,6 +10,7 @@ import 'package:app/app/features/shopping_list/models/items/shopping_item_edit.d
 import 'package:flutter_test/flutter_test.dart';
 
 import '../checks/expected_rows.dart';
+import '../device/device_snapshot.dart';
 import '../notes/note_data_type.dart';
 import '../notes/note_row.dart';
 
@@ -238,6 +240,23 @@ class ActionEffects {
     ],
     [sendErrorReports],
     reason: '$deviceName: the error reports of the account after setting them',
+  );
+
+  Future<void> expectLanguageOnDevice(AppLanguage language) async => expect(
+    (await readSettingsOverrides(_database))[accountSettingsLanguageField],
+    language.key,
+    reason: '$deviceName: the language only this device has after setting it',
+  );
+
+  Future<void> expectSendErrorReportsOnDevice(
+    bool sendErrorReports,
+  ) async => expect(
+    (await readSettingsOverrides(
+      _database,
+    ))[accountSettingsSendErrorReportsField],
+    sendErrorReports,
+    reason:
+        '$deviceName: the error reports only this device has after setting them',
   );
 
   Future<void> expectNote(

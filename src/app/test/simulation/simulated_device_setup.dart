@@ -19,6 +19,7 @@ import 'environment/api_instances.dart';
 import 'environment/loopback_guard.dart';
 import 'environment/routed_secure_storage.dart';
 import 'environment/sharing/invitation_secrets.dart';
+import 'environment/simulation_bootstrap.dart';
 import 'environment/simulation_clock.dart';
 import 'environment/simulation_environment.dart';
 import 'recording/sync_book.dart';
@@ -79,6 +80,19 @@ Future<HttpServer> serveOnLoopback(
     await request.response.close();
   });
   return server;
+}
+
+Future<SimulationBootstrap> startServerlessSimulation() async {
+  final controlUrl = addressOf(
+    await serveOnLoopback(
+      (_, _) =>
+          jsonEncode({'serverTime': simulationStart.millisecondsSinceEpoch}),
+    ),
+  );
+  return SimulationBootstrap.start(
+    SimulationEnvironment(apiUrls: [unusedAddress], controlUrl: controlUrl),
+    apiUrls: [unusedAddress],
+  );
 }
 
 String syncResponseWith(List<Json> results) => jsonEncode({

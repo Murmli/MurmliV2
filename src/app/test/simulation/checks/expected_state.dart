@@ -4,7 +4,9 @@ import 'package:app/app/core/sync/protocol/sync_response.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../device/device_snapshot.dart';
+import '../recording/account_access/account_access_history.dart';
 import '../recording/membership/membership_operation.dart';
+import '../recording/order/event_span.dart';
 import '../recording/sync_book.dart';
 import 'expected_rows.dart';
 import 'membership/expected_membership.dart';
@@ -21,10 +23,15 @@ typedef AnswerAccess = ({
 /// exchanges and sharing operations of all users. It uses no rule code of the
 /// app, whose errors it would share.
 class ExpectedState {
-  ExpectedState({this._onSharingEffect});
+  /// Without [accountAccess] every account may do everything.
+  ExpectedState({this._onSharingEffect, AccountAccessHistory? accountAccess})
+    : _accountAccess = accountAccess ?? AccountAccessHistory();
 
   factory ExpectedState.copyOf(ExpectedState other) =>
-      ExpectedState(onSharingEffect: other._onSharingEffect)
+      ExpectedState(
+          onSharingEffect: other._onSharingEffect,
+          accountAccess: other._accountAccess,
+        )
         .._membership.addCopyOf(other._membership)
         .._scopes.addAll({
           for (final MapEntry(key: scopeId, value: scope)
@@ -36,6 +43,7 @@ class ExpectedState {
         .._usersWithFirstList.addAll(other._usersWithFirstList);
 
   final void Function(SharingEffect effect)? _onSharingEffect;
+  final AccountAccessHistory _accountAccess;
   final _scopes = <String, _ExpectedScope>{};
   late final _membership = ExpectedMembership(
     referenceTo: (scopeId, userName, _) =>
@@ -84,6 +92,7 @@ class ExpectedState {
         deviceName: deviceName,
         userName: userName,
         serverTime: response.serverTime,
+        span: exchange.span,
       );
     }
     return (beforeResults: beforeResults, losses: losses);
@@ -91,7 +100,12 @@ class ExpectedState {
 
   /// Has to see every operation right after the exchanges that precede it.
   void applyOperation(MembershipOperation operation) {
-    _membership.apply(operation);
+    _membership.apply(
+      operation,
+      accountAccess: _accountAccess
+          .possibleDuring(operation.userName, operation.span)
+          .single,
+    );
     if (operation case MembershipOperation(
       kind: MembershipOperationKind.changeDisplayName,
       :final userName,
@@ -170,7 +184,9 @@ class ExpectedState {
       if (_hasAccess(userName, scopeId)) scopeId,
   };
 
-  DeviceSnapshot snapshot(String userName) {
+  /// With the account status a request [during] that span has to find, or the
+  /// current one.
+  DeviceSnapshot snapshot(String userName, {EventSpan? during}) {
     final snapshot = emptySnapshot();
     for (final MapEntry(key: scopeId, value: scope) in _scopes.entries) {
       if (!_hasAccess(userName, scopeId)) {
@@ -182,6 +198,13 @@ class ExpectedState {
       ).toJson();
       if (scope.personalOf == null) {
         _membership.addMembersTo(snapshot, scopeId, viewer: userName);
+      } else {
+        snapshot[tableOf(accountStatus)]![scopeId] = accountStatusRowOf(
+          during == null
+              ? _accountAccess.latestOf(userName)
+              : _accountAccess.possibleDuring(userName, during).single,
+          scopeId: scopeId,
+        );
       }
       for (final MapEntry(:key, value: record) in scope.records.entries) {
         snapshot[tableOf(key.dataType)]![key.recordId] = rowOf(
@@ -307,6 +330,7 @@ class ExpectedState {
     required String deviceName,
     required String userName,
     required int serverTime,
+    required EventSpan span,
   }) {
     final scope = _scopes[block.scopeId] ??= _scopeWithoutCommand(
       block,
@@ -321,9 +345,17 @@ class ExpectedState {
       );
     }
     _readProfile(block, scope, userName: userName);
-    _readStatus(block, scope);
     for (final record in block.records) {
-      if (!scope.records.containsKey((
+      if (scope.personalOf != null &&
+          record.dataType == accountStatus &&
+          record.id == block.scopeId) {
+        _checkStatus(
+          record,
+          deviceName: deviceName,
+          userName: userName,
+          span: span,
+        );
+      } else if (!scope.records.containsKey((
         dataType: record.dataType,
         recordId: record.id,
       ))) {
@@ -371,21 +403,43 @@ class ExpectedState {
     }
   }
 
-  /// The server can change the status at any time, so the latest answer that
-  /// names it holds.
-  void _readStatus(SyncScopeBlock block, _ExpectedScope scope) {
-    if (scope.personalOf == null) {
-      return;
-    }
-    for (final record in block.records) {
-      if (record.dataType == accountStatus && record.id == block.scopeId) {
-        scope.records[(
-          dataType: accountStatus,
-          recordId: record.id,
-        )] = _ExpectedRecord.writtenByServer(
-          record.fields! as Map<String, Object?>,
-        );
-      }
+  /// Only the set rights tell the status, so that a wrong answer shows.
+  void _checkStatus(
+    SyncRecord record, {
+    required String deviceName,
+    required String userName,
+    required EventSpan span,
+  }) {
+    final differences = describeDifferences(
+      firstName: 'the response to $deviceName',
+      first: {
+        'status': {
+          record.id: rowOf(
+            accountStatus,
+            scopeId: record.id,
+            recordId: record.id,
+            fields: record.fields! as Map<String, Object?>,
+            createdAt: 0,
+            changedAt: 0,
+            changedBy: null,
+          ),
+        },
+      },
+      secondName: 'the set rights',
+      second: {
+        'status': {
+          record.id: accountStatusRowOf(
+            _accountAccess.possibleDuring(userName, span).single,
+            scopeId: record.id,
+          ),
+        },
+      },
+    );
+    if (differences.isNotEmpty) {
+      fail(
+        'The response to $deviceName names another account status of $userName '
+        'than the set one:\n${differences.join('\n')}',
+      );
     }
   }
 

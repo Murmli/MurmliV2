@@ -2,6 +2,7 @@ import 'package:app/app/core/database/app_database.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../device/device_snapshot.dart';
+import '../../recording/account_access/account_access_history.dart';
 import '../../recording/membership/membership_operation.dart';
 import '../device_observation.dart';
 import '../expected_state.dart';
@@ -27,7 +28,7 @@ void main() {
   }
 
   DeviceSnapshot serverState(String userName) {
-    final state = ExpectedState();
+    final state = ExpectedState(accountAccess: recorder.book.accountAccess);
     final operations = [...recorder.book.membershipOperations];
     for (final exchange in recorder.book.exchanges) {
       while (operations.isNotEmpty &&
@@ -670,6 +671,112 @@ void main() {
 
       recorder.invite(invitationId: 'invitation 12');
       expect(judge, reports(['invitation-limit-reached']));
+    });
+
+    group('rights of the account', () {
+      const mayNotShare = 'account-may-not-share';
+      const mayNotTakeOver = 'account-may-not-take-over-ownership';
+
+      void inviteAs(Person person, {String? rejection}) => recorder.operate(
+        person,
+        MembershipOperationKind.createInvitation,
+        invitationId: rejection == null ? 'another invitation' : null,
+        rejection: rejection,
+      );
+
+      void acceptAs(Person person, {String? operationId, String? rejection}) =>
+          recorder.operate(
+            person,
+            MembershipOperationKind.acceptOwnershipOffer,
+            operationId: operationId,
+            rejection: rejection,
+          );
+
+      setUp(shareWithBen);
+
+      test('an invitation without the right has to be rejected', () {
+        recorder.changeAccess(withoutSharing);
+        inviteAs(anna, rejection: mayNotShare);
+        judge();
+
+        inviteAs(anna);
+        expect(judge, reports(['applied createInvitation', mayNotShare]));
+      });
+
+      test('an invitation with the right may not be rejected for it', () {
+        recorder.changeAccess(withoutWriting);
+        inviteAs(anna);
+        judge();
+
+        inviteAs(anna, rejection: mayNotShare);
+        expect(judge, reports([mayNotShare, 'instead of applying it']));
+      });
+
+      test('a list that belongs to another user precedes the right', () {
+        recorder.changeAccess(withoutSharing, userName: ben.userName);
+        inviteAs(ben, rejection: 'not-scope-owner');
+        judge();
+
+        inviteAs(ben, rejection: mayNotShare);
+        expect(judge, reports([mayNotShare, 'not-scope-owner']));
+      });
+
+      test('the right precedes the limit of the invitations', () {
+        for (var number = 1; number <= 9; number++) {
+          recorder.invite(invitationId: 'invitation $number');
+        }
+        recorder.changeAccess(withoutSharing);
+        inviteAs(anna, rejection: mayNotShare);
+        judge();
+
+        inviteAs(anna, rejection: 'invitation-limit-reached');
+        expect(judge, reports(['invitation-limit-reached', mayNotShare]));
+      });
+
+      test('a transfer without the right has to be rejected', () {
+        recorder.offerToBen();
+        recorder.changeAccess(withoutTakingOver, userName: ben.userName);
+        acceptAs(ben, rejection: mayNotTakeOver);
+        judge();
+
+        acceptAs(ben);
+        expect(
+          judge,
+          reports(['applied acceptOwnershipOffer', mayNotTakeOver]),
+        );
+      });
+
+      test('a transfer with the right may not be rejected for it', () {
+        recorder.offerToBen();
+        recorder.changeAccess(withoutSharing, userName: ben.userName);
+
+        acceptAs(ben, rejection: mayNotTakeOver);
+        expect(judge, reports([mayNotTakeOver, 'instead of applying it']));
+      });
+
+      test('a missing offer precedes the right', () {
+        recorder.changeAccess(withoutTakingOver, userName: ben.userName);
+        acceptAs(ben, rejection: 'ownership-offer-not-found');
+        judge();
+
+        acceptAs(ben, rejection: mayNotTakeOver);
+        expect(judge, reports([mayNotTakeOver, 'ownership-offer-not-found']));
+      });
+
+      test(
+        'a repeated transfer keeps the decision after the right returned',
+        () {
+          recorder.offerToBen();
+          recorder.changeAccess(withoutTakingOver, userName: ben.userName);
+          acceptAs(ben, operationId: 'accept', rejection: mayNotTakeOver);
+          recorder.changeAccess(fullAccountAccess, userName: ben.userName);
+          acceptAs(ben, operationId: 'accept', rejection: mayNotTakeOver);
+          judge();
+
+          acceptAs(ben, operationId: 'accept');
+          expect(judge, reports(['the repeated acceptOwnershipOffer']));
+        },
+      );
     });
 
     test('an invitation expires, but not for a member', () {

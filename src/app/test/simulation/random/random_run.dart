@@ -129,8 +129,10 @@ Future<void> _expectConvergence(
       await device.synchronize();
     }
   }
-  // The first device only learns in the second pass what the others sent.
-  for (var pass = 0; pass < 2; pass++) {
+  // In the first pass a device may learn that its account may write again, in the
+  // second it sends the settings it kept to itself, in the third the others
+  // learn them.
+  for (var pass = 0; pass < 3; pass++) {
     for (final device in devices) {
       // A clock that was set back would keep its held commands for hours.
       await device.sendToBackground();

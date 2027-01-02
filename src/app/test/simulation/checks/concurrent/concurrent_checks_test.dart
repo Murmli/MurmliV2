@@ -2,6 +2,7 @@ import 'package:app/app/core/database/app_database.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../device/device_snapshot.dart';
+import '../../recording/account_access/account_access_history.dart';
 import '../../recording/order/event_span.dart';
 import '../device_observation.dart';
 import '../expected_rows.dart';
@@ -746,65 +747,153 @@ void main() {
     });
 
     group('account status', () {
-      DeviceSnapshot snapshotWith({required bool mayWrite}) => emptySnapshot()
-        ..['sync_scopes']![_uuid] = {'scopeId': _uuid, 'kind': 'personal'}
-        ..['account_statuses']![_uuid] = statusRow(
-          scopeId: _uuid,
-          mayWrite: mayWrite,
-        );
+      DeviceSnapshot showing(AccountAccess? access) {
+        final snapshot = emptySnapshot();
+        addPersonalRows(snapshot, _uuid, access: access);
+        return snapshot;
+      }
 
       void receiveStatus(
-        String deviceName, {
-        required bool mayWrite,
-        required int version,
+        String deviceName,
+        AccountAccess? access, {
         int databaseIdentity = 1,
       }) => recorder.record(
         deviceName: deviceName,
+        coversAllScopes: true,
         scopes: [
-          personalBlock(
-            scopeId: _uuid,
-            records: [statusRecord(recordId: _uuid, mayWrite: mayWrite)],
-          ),
+          personalBlock(scopeId: _uuid, access: access, fullState: true),
         ],
         token: tokenOf({
-          _uuid: (epoch: 1, version: version),
+          _uuid: (epoch: 1, version: 1),
         }, databaseIdentity: databaseIdentity),
       );
 
-      test('checkEnd_OlderStatusInALaterAnswer_ExpectsTheNewerOne', () {
-        receiveStatus('device a', mayWrite: false, version: 2);
-        receiveStatus('device b', mayWrite: true, version: 1);
+      test('checkEnd_StatusFromBeforeTheChange_IsReported', () {
+        recorder.overlap(() {
+          recorder.changeAccess(withoutWriting);
+          receiveStatus('device a', withoutWriting);
+          receiveStatus('device b', fullAccountAccess);
+        });
 
         expect(
-          () => checks.checkEnd([
-            observed(snapshot: snapshotWith(mayWrite: false)),
-          ]),
+          () => checks.checkEnd([observed(snapshot: showing(withoutWriting))]),
           returnsNormally,
         );
         expect(
           () => checks.checkEnd([
-            observed(name: 'device b', snapshot: snapshotWith(mayWrite: true)),
+            observed(name: 'device b', snapshot: showing(fullAccountAccess)),
           ]),
           reports(['final state', 'device b', 'mayWrite']),
         );
       });
 
-      test('checkEnd_LowerVersionAfterARestore_ExpectsTheRestoredStatus', () {
-        receiveStatus('device a', mayWrite: true, version: 1);
-        checks.noteServerSnapshot();
-        receiveStatus('device a', mayWrite: false, version: 2);
-        checks.noteServerRestore();
-        receiveStatus(
-          'device a',
-          mayWrite: true,
-          version: 1,
-          databaseIdentity: 2,
+      test('checkEnd_RightsNoDeviceLearned_AreReported', () {
+        receiveStatus('device a', fullAccountAccess);
+        recorder.changeAccess(withoutSharing);
+
+        expect(
+          () =>
+              checks.checkEnd([observed(snapshot: showing(fullAccountAccess))]),
+          reports(['final state', 'mayShare']),
+        );
+      });
+
+      test('checkBatch_StatusOfNoPossibleRight_IsReported', () {
+        recorder.overlap(() {
+          recorder.changeAccess(withoutWriting);
+          receiveStatus('device a', withoutSharing);
+        });
+
+        expect(
+          () =>
+              checks.checkBatch([observed(snapshot: showing(withoutSharing))]),
+          reports(['account status', 'device a', '"mayShare":false']),
+        );
+      });
+
+      test('checkBatch_ChangeTheAnswerKeepsSilentAbout_IsReported', () {
+        receiveStatus('device a', fullAccountAccess);
+        recorder
+          ..changeAccess(withoutWriting)
+          ..record(hasToken: true);
+
+        expect(
+          () => checks.checkBatch([
+            observed(snapshot: showing(fullAccountAccess)),
+          ]),
+          reports(['account status', 'device a', '"mayWrite":true']),
+        );
+      });
+
+      test('checkBatch_FirstAnswerWithoutStatus_IsReported', () {
+        receiveStatus('device a', null);
+
+        expect(
+          () => checks.checkBatch([observed(snapshot: showing(null))]),
+          reports(['account status', 'device a', 'is missing']),
+        );
+      });
+
+      test('noteStep_AnswerShowsAChangeNotYetNoted_Passes', () {
+        final begin = recorder.book.takeTick();
+        receiveStatus('device a', withoutWriting);
+        noteStep('device a');
+        recorder.book.accountAccess.noteChange(
+          defaultUserName,
+          withoutWriting,
+          span: EventSpan(begin, recorder.book.takeTick()),
         );
 
         expect(
-          () => checks.checkEnd([
-            observed(snapshot: snapshotWith(mayWrite: true)),
-          ]),
+          () =>
+              checks.checkBatch([observed(snapshot: showing(withoutWriting))]),
+          returnsNormally,
+        );
+      });
+
+      group('after a restore', () {
+        setUp(() {
+          receiveStatus('device a', fullAccountAccess);
+          recorder.book.noteServerSnapshot();
+          checks.noteServerSnapshot();
+          recorder.changeAccess(withoutWriting);
+          recorder.book.noteServerRestore();
+          checks.noteServerRestore();
+        });
+
+        test('checkEnd_RightsOfNow_Hold', () {
+          receiveStatus('device a', withoutWriting, databaseIdentity: 2);
+
+          expect(
+            () =>
+                checks.checkEnd([observed(snapshot: showing(withoutWriting))]),
+            returnsNormally,
+          );
+        });
+
+        test('checkBatch_StatusOfTheSnapshot_IsReported', () {
+          receiveStatus('device a', fullAccountAccess, databaseIdentity: 2);
+
+          expect(
+            () => checks.checkBatch([
+              observed(snapshot: showing(fullAccountAccess)),
+            ]),
+            reports(['account status', 'device a', '"mayWrite":true']),
+          );
+        });
+      });
+
+      test('endAccount_NextAccount_MayDoEverything', () {
+        recorder.changeAccess(withoutWriting);
+        receiveStatus('device a', withoutWriting);
+        noteStep('device a', isSignedIn: false);
+        checks.endAccount(defaultUserName);
+        recorder.record(scopes: [personalBlock(scopeId: 'next scope')]);
+        final next = emptySnapshot();
+        addPersonalRows(next, 'next scope');
+
+        expect(
+          () => checks.checkBatch([observed(snapshot: next)]),
           returnsNormally,
         );
       });
@@ -963,11 +1052,8 @@ void main() {
       endAccount();
       recorder.record(scopes: [personalBlock(scopeId: 'next scope')]);
       receiveOtherList();
-      final next = emptySnapshot()
-        ..['sync_scopes']!['next scope'] = {
-          'scopeId': 'next scope',
-          'kind': 'personal',
-        };
+      final next = emptySnapshot();
+      addPersonalRows(next, 'next scope');
 
       expect(
         () => checks

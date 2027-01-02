@@ -32,7 +32,10 @@ class RunChecks {
          onRejection: onRejection,
          onSharingEffect: onSharingEffect,
        ),
-       _expectedState = ExpectedState(onSharingEffect: onSharingEffect);
+       _expectedState = ExpectedState(
+         onSharingEffect: onSharingEffect,
+         accountAccess: _book.accountAccess,
+       );
 
   final SyncBook _book;
   final DecisionRules _decisionRules;
@@ -137,6 +140,7 @@ class RunChecks {
       userName,
       keptMemberIds: _expectedState.memberIdsByList,
     );
+    _book.accountAccess.endAccount(userName);
     _failWith(failures);
   }
 
@@ -194,7 +198,17 @@ class RunChecks {
       final visibleScopeIds = _expectedState.visibleScopeIds(exchange.userName);
       failures
         ..addAll(_resultRule.check(exchange, response))
-        ..addAll(_decisionRules.judge(exchange, response, access: access!))
+        ..addAll(
+          _decisionRules.judge(
+            exchange,
+            response,
+            access: access!,
+            accountAccesses: _book.accountAccess.possibleDuring(
+              exchange.userName,
+              exchange.span,
+            ),
+          ),
+        )
         ..addAll(
           checkRemovals(
             exchange,
@@ -216,6 +230,7 @@ class RunChecks {
         );
         _bases[exchange.deviceName] = _expectedState.snapshot(
           exchange.userName,
+          during: exchange.span,
         );
         _noticeRule.demand(exchange, response);
       }

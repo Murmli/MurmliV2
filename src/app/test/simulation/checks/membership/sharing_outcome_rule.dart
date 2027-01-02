@@ -1,6 +1,8 @@
 import '../../environment/sharing/sharing_gate.dart';
+import '../../recording/account_access/account_access_history.dart';
 import '../../recording/membership/membership_operation.dart';
 import '../../recording/sync_book.dart';
+import '../expected_rows.dart';
 import 'expected_membership.dart';
 import 'sharing_attempt.dart';
 
@@ -33,6 +35,7 @@ List<String> checkSharingOutcome(
         exchanges: exchanges,
       ),
     ..._checkInvitations(attempt, isInvitationOpen: isInvitationOpen),
+    ..._checkKnownLoss(attempt, exchanges: exchanges),
   ];
 }
 
@@ -116,6 +119,35 @@ List<String> _checkInvitations(
   ];
 }
 
+/// A device that knows it may not share asks for no invitation until an answer
+/// returns the right.
+List<String> _checkKnownLoss(
+  SharingAttempt attempt, {
+  required List<SyncExchange> exchanges,
+}) {
+  final SharingAttempt(:deviceName, :operations, :begin, :rightsBefore) =
+      attempt;
+  if (!_deniesSharing(rightsBefore)) {
+    return const [];
+  }
+  final returns = exchanges.where(
+    (exchange) =>
+        exchange.deviceName == deviceName &&
+        exchange.isReceived &&
+        exchange.span.begin > begin &&
+        grantsRight(exchange.response?.scopes ?? const [], 'mayShare'),
+  );
+  return [
+    for (final MembershipOperation(:kind, :span) in operations)
+      if (kind == MembershipOperationKind.createInvitation &&
+          !returns.any((exchange) => exchange.span.endedBefore(span)))
+        '${_describe(attempt)} and requested an invitation, although the '
+            'device knew that the account may not share',
+  ];
+}
+
+bool _deniesSharing(AccountAccess? rights) => rights?.mayShare == false;
+
 bool _isJustified(
   SharingAttempt attempt, {
   required ScopeAccess? access,
@@ -130,6 +162,8 @@ bool _isJustified(
     :requestFault,
     :roundFault,
     :isOffline,
+    :rightsBefore,
+    :rightsAfter,
   ) = attempt;
   final received = operations.where((operation) => operation.isReceived);
   final last = received.where((operation) => operation.kind == kind).lastOrNull;
@@ -137,7 +171,21 @@ bool _isJustified(
   // Without a revocation it is that of the invitation the sheet had to create.
   final rejection = (last ?? received.lastOrNull)?.rejection;
   final isRoundFailed = roundFault != null && !attempt.repeatsAfterFailure;
-  final lastingRequestFault = attempt.repeatsAfterFailure ? null : requestFault;
+  // The first try only read the invitations, the fault waits for a change.
+  final isFaultLeftForSecondTry =
+      (kind == MembershipOperationKind.createInvitation ||
+          kind == MembershipOperationKind.revokeInvitation) &&
+      _deniesSharing(rightsBefore) &&
+      hasNoAccess;
+  final lastingRequestFault =
+      attempt.repeatsAfterFailure && !isFaultLeftForSecondTry
+      ? null
+      : requestFault;
+  final isRejectedForRight =
+      rejection ==
+      (kind == MembershipOperationKind.acceptOwnershipOffer
+          ? 'account-may-not-take-over-ownership'
+          : 'account-may-not-share');
   return switch (attempt.outcome) {
     SharingOutcome.done when kind == MembershipOperationKind.createInvitation =>
       last == null
@@ -183,5 +231,16 @@ bool _isJustified(
     SharingOutcome.offerGone => rejection == 'ownership-offer-not-found',
     SharingOutcome.invitationEnded => joinRejection == 'invitation-not-found',
     SharingOutcome.invitationExpired => joinRejection == 'invitation-expired',
+    SharingOutcome.rightMissing => switch (kind) {
+      // The app only learns of it from the server, even if it is stored.
+      MembershipOperationKind.acceptOwnershipOffer => isRejectedForRight,
+      // Once the device knows, the app hides whatever became of the request.
+      MembershipOperationKind.createInvitation =>
+        _deniesSharing(rightsAfter) && rejection != 'not-scope-owner' ||
+            _deniesSharing(rightsBefore) &&
+                (operations.isEmpty || isRejectedForRight),
+      _ => false,
+    },
+    SharingOutcome.lossUnknown => isRejectedForRight,
   };
 }

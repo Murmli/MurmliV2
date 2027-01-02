@@ -1,7 +1,9 @@
 import 'package:app/app/core/database/app_database.dart';
+import 'package:app/app/features/settings/sync/account_settings_data_type.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../device/simulated_device.dart';
+import '../../environment/accounts/simulated_user.dart';
 import '../../environment/network_fault.dart';
 import '../../environment/simulation_bootstrap.dart';
 import '../../recording/parking/parking_rule.dart';
@@ -55,6 +57,10 @@ class ParkingEvent {
 
   late final String _listId;
   late final SyncCommand _command;
+
+  /// The account of this user has to be allowed to write from before [prepare]
+  /// until the end of [finish].
+  SimulatedUser get user => _device.user;
 
   static SimulatedDevice _pickDevice(
     RandomParking drawn,
@@ -121,10 +127,24 @@ class ParkingEvent {
     }
     _note('empty the queue');
     await _device.sendToBackground();
+    if (_hasOnlySettingsQueued) {
+      // The first round may have told the device that it may write again.
+      await _checkDevice(_device);
+      _note('send the settings the device kept to itself');
+      await _device.synchronize();
+    }
     if (_device.ledger.openCommands.isNotEmpty) {
       fail('${_device.name}: the queue is not empty after a full sync');
     }
     await _checkDevice(_device);
+  }
+
+  bool get _hasOnlySettingsQueued {
+    final queued = _device.ledger.openCommands;
+    return queued.isNotEmpty &&
+        queued.every(
+          (command) => command.dataType == const AccountSettingsDataType().name,
+        );
   }
 
   Future<void> _writeCommand() async {
