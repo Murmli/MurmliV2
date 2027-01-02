@@ -43,6 +43,27 @@ Widget destructiveDialogFrame(BuildContext context) {
 }
 
 @widgetbook.UseCase(
+  name: 'With secondary action',
+  type: DialogFrame,
+  path: '[Components]/Dialogs',
+)
+Widget secondaryActionDialogFrame(BuildContext context) {
+  final notice = context.t.settings.account.subscriptionNotice;
+  return DialogFrame(
+    icon: Symbols.autorenew_rounded,
+    title: notice.title,
+    message: notice.appStoreOnThisDevice,
+    primaryAction: FilledButton(onPressed: () {}, child: Text(notice.manage)),
+    secondaryAction: OutlinedButton(
+      onPressed: () {},
+      child: Text(notice.continueToDeletion),
+    ),
+    cancelLabel: notice.cancel,
+    onCancel: () {},
+  );
+}
+
+@widgetbook.UseCase(
   name: 'Without icon',
   type: DialogFrame,
   path: '[Components]/Dialogs',

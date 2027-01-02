@@ -1,4 +1,5 @@
 import 'package:app/app/core/authentication/signed_in_account_provider.dart';
+import 'package:app/app/core/flavor/flavor.dart';
 import 'package:app/app/core/lifecycle/app_foreground_provider.dart';
 import 'package:app/app/core/network/network_available_provider.dart';
 import 'package:app/app/core/purchases/sdk/purchases_failure.dart';
@@ -7,6 +8,7 @@ import 'package:app/app/core/purchases/subscription/customer_subscription.dart';
 import 'package:app/app/core/purchases/subscription/purchases_account_provider.dart';
 import 'package:app/app/core/purchases/subscription/purchases_account_state.dart';
 import 'package:app/app/core/purchases/subscription/subscription_status.dart';
+import 'package:app/app/core/purchases/subscription/subscription_store.dart';
 import 'package:app/app/core/storage/preference_keys.dart';
 import 'package:clock/clock.dart';
 import 'package:dio/dio.dart';
@@ -31,9 +33,12 @@ const unavailableAccount = PurchasesAccountState(
 CustomerSubscription subscribed({required DateTime requestedAt}) =>
     CustomerSubscription(
       requestedAt: requestedAt,
-      latest: LatestSubscription(
-        endsAt: requestedAt.add(const Duration(days: 10)),
-      ),
+      subscriptions: [
+        StoreSubscription(
+          store: SubscriptionStore.appStore,
+          endsAt: requestedAt.add(const Duration(days: 10)),
+        ),
+      ],
     );
 
 class PurchasesAccountSetup {
@@ -46,9 +51,13 @@ class PurchasesAccountSetup {
   Future<void> start({
     PurchasesGateway? purchasesGateway,
     Map<String, String> secureStorage = const {},
+    Flavor? flavor,
+    bool? debugBuild,
   }) async {
     container = createContainer(
       await createPreferences({PreferenceKeys.installed: true}),
+      flavor: flavor,
+      debugBuild: debugBuild,
       clock: Clock(() => now),
       purchasesGateway: purchasesGateway ?? gateway,
       secureStorage: {...secureStorage},
@@ -68,8 +77,12 @@ class PurchasesAccountSetup {
     container.listen(purchasesAccountProvider, (_, _) {});
   }
 
-  Future<void> startRestored() async {
-    await start(secureStorage: storedSession(accountId));
+  Future<void> startRestored({Flavor? flavor, bool? debugBuild}) async {
+    await start(
+      secureStorage: storedSession(accountId),
+      flavor: flavor,
+      debugBuild: debugBuild,
+    );
     await container.read(signedInAccountProvider.notifier).restore();
     await pumpEventQueue();
   }
@@ -87,8 +100,11 @@ class PurchasesAccountSetup {
 
   PurchasesAccountState state() => container.read(purchasesAccountProvider);
 
-  Future<void> refresh() =>
+  Future<bool> refresh() =>
       container.read(purchasesAccountProvider.notifier).refresh();
+
+  CustomerSubscription? lastFromServer() =>
+      container.read(purchasesAccountProvider.notifier).lastFromServer;
 
   Future<void> returnToForeground() async {
     container.read(appForegroundProvider.notifier).state = false;

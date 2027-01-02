@@ -5,6 +5,7 @@ import 'package:app/app/core/authentication/signed_in_account_provider.dart';
 import 'package:app/app/core/database/app_database.dart';
 import 'package:app/app/core/database/app_database_provider.dart';
 import 'package:app/app/core/flavor/flavor.dart';
+import 'package:app/app/core/purchases/sdk/purchases_gateway.dart';
 import 'package:app/app/core/storage/preference_keys.dart';
 import 'package:app/app/core/sync/status/sync_activity_provider.dart';
 import 'package:app/app/core/sync/sync_activity.dart';
@@ -35,6 +36,7 @@ Future<ProviderContainer> pumpApp(
   bool? debugBuild,
   Account? signedInAccount,
   AppDatabase? database,
+  PurchasesGateway? purchasesGateway,
   bool firstSyncCompleted = true,
   bool networkAvailable = true,
   Stream<String>? incomingLinks,
@@ -65,6 +67,7 @@ Future<ProviderContainer> pumpApp(
     debugBuild: debugBuild,
     clock: clock,
     database: database,
+    purchasesGateway: purchasesGateway,
     networkAvailable: networkAvailable,
     incomingLinks: incomingLinks,
     overrides: [

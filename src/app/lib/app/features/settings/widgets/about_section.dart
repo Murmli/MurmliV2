@@ -12,6 +12,7 @@ import '../../../ui_kit/components/lists/section_card.dart';
 import '../../../ui_kit/foundations/app_symbols.dart';
 import '../providers/app_version_provider.dart';
 import '../providers/external_url_launcher_provider.dart';
+import 'launches_without_error.dart';
 
 const _supportAddress = 'support@murmli.de';
 
@@ -71,7 +72,7 @@ class AboutSection extends ConsumerWidget {
         if (body != null) 'body=${Uri.encodeComponent(body)}',
       ].join('&'),
     );
-    if (await _launchesWithoutError(launch, mail) || !context.mounted) {
+    if (await launchesWithoutError(launch, mail) || !context.mounted) {
       return;
     }
     final dialog = translations.feedbackFailedDialog;
@@ -82,14 +83,6 @@ class AboutSection extends ConsumerWidget {
       message: dialog.message(address: _supportAddress),
       confirmLabel: dialog.confirm,
     );
-  }
-}
-
-Future<bool> _launchesWithoutError(ExternalUrlLauncher launch, Uri uri) async {
-  try {
-    return await launch(uri);
-  } on Exception {
-    return false;
   }
 }
 

@@ -1,5 +1,6 @@
 import 'package:app/app/core/purchases/report/purchase_report_progress.dart';
 import 'package:app/app/core/purchases/subscription/customer_subscription.dart';
+import 'package:app/app/core/purchases/subscription/subscription_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../../helpers/account_statuses.dart';
@@ -230,9 +231,12 @@ void main() {
         ..start(
           customer: CustomerSubscription(
             requestedAt: app.clock.now(),
-            latest: LatestSubscription(
-              endsAt: app.clock.now().add(const Duration(minutes: 1)),
-            ),
+            subscriptions: [
+              StoreSubscription(
+                store: SubscriptionStore.appStore,
+                endsAt: app.clock.now().add(const Duration(minutes: 1)),
+              ),
+            ],
           ),
         )
         ..elapse(const Duration(minutes: 2))

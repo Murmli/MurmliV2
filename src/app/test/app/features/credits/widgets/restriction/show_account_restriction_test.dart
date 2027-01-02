@@ -8,6 +8,7 @@ import 'package:app/app/core/purchases/sdk/purchases_gateway_provider.dart';
 import 'package:app/app/core/purchases/subscription/customer_subscription.dart';
 import 'package:app/app/core/purchases/subscription/purchases_account_provider.dart';
 import 'package:app/app/core/purchases/subscription/subscription_status.dart';
+import 'package:app/app/core/purchases/subscription/subscription_store.dart';
 import 'package:app/app/core/router/app_router.dart';
 import 'package:app/app/core/router/app_router_provider.dart';
 import 'package:app/app/features/credits/models/restriction/restricted_action.dart';
@@ -190,11 +191,12 @@ void main() {
         tester,
         subscription: CustomerSubscription(
           requestedAt: requestedAt,
-          latest: LatestSubscription(
-            endsAt: DateTime.utc(2200),
-            isCancelled: false,
-            hasBillingIssue: false,
-          ),
+          subscriptions: [
+            StoreSubscription(
+              store: SubscriptionStore.appStore,
+              endsAt: DateTime.utc(2200),
+            ),
+          ],
         ),
       );
       expect(

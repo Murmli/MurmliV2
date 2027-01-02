@@ -1,6 +1,8 @@
 import 'package:app/app/core/purchases/sdk/purchases_failure.dart';
 import 'package:app/app/core/purchases/sdk/purchases_translation.dart';
+import 'package:app/app/core/purchases/subscription/customer_subscription.dart';
 import 'package:app/app/core/purchases/subscription/subscription_status.dart';
+import 'package:app/app/core/purchases/subscription/subscription_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:purchases_flutter/purchases_flutter.dart';
 
@@ -14,6 +16,8 @@ SubscriptionInfo _subscription({
   String? gracePeriodExpiresDate,
   String? unsubscribeDetectedAt,
   String? billingIssuesDetectedAt,
+  String? autoResumeDate,
+  Store store = Store.appStore,
   bool willRenew = true,
 }) => SubscriptionInfo(
   'product',
@@ -25,13 +29,16 @@ SubscriptionInfo _subscription({
   gracePeriodExpiresDate: gracePeriodExpiresDate,
   unsubscribeDetectedAt: unsubscribeDetectedAt,
   billingIssuesDetectedAt: billingIssuesDetectedAt,
+  autoResumeDate: autoResumeDate,
+  store: store,
 );
 
 CustomerInfo _customerInfo(
   List<SubscriptionInfo> subscriptions, {
   String requestDate = _requestDate,
+  VerificationResult verification = VerificationResult.notRequested,
 }) => CustomerInfo(
-  const EntitlementInfos({}, {}),
+  EntitlementInfos(const {}, const {}, verification: verification),
   const {},
   const [],
   const [],
@@ -163,6 +170,104 @@ void main() {
           ),
         ),
       );
+    });
+
+    test('a cancelled subscription and a renewing one that ends earlier in '
+        'the other store both arrive', () {
+      final customer = customerSubscriptionOf(
+        _customerInfo([
+          _subscription(
+            expiresDate: _laterDate,
+            unsubscribeDetectedAt: _pastDate,
+          ),
+          _subscription(
+            store: Store.playStore,
+            expiresDate: _futureDate,
+            billingIssuesDetectedAt: _pastDate,
+          ),
+          _subscription(),
+        ]),
+      );
+
+      expect(customer.subscriptions, [
+        StoreSubscription(
+          store: SubscriptionStore.appStore,
+          endsAt: DateTime.parse(_laterDate),
+          isCancelled: true,
+        ),
+        StoreSubscription(
+          store: SubscriptionStore.googlePlay,
+          endsAt: DateTime.parse(_futureDate),
+          billingIssueDetectedAt: DateTime.parse(_pastDate),
+        ),
+      ]);
+    });
+
+    for (final store in Store.values) {
+      final expected = switch (store) {
+        Store.appStore || Store.macAppStore => SubscriptionStore.appStore,
+        Store.playStore => SubscriptionStore.googlePlay,
+        _ => SubscriptionStore.other,
+      };
+      test('a subscription from ${store.name} counts as '
+          '${expected.name}', () {
+        final customer = customerSubscriptionOf(
+          _customerInfo([
+            _subscription(store: store, expiresDate: _futureDate),
+          ]),
+        );
+
+        expect(customer.subscriptions.single.store, expected);
+      });
+    }
+
+    test('the end of a pause arrives, an unreadable one fails without quoting '
+        'it', () {
+      CustomerSubscription pausedUntil(String date) => customerSubscriptionOf(
+        _customerInfo([
+          _subscription(expiresDate: _pastDate, autoResumeDate: date),
+        ]),
+      );
+
+      expect(
+        pausedUntil(_futureDate).subscriptions.single.resumesAt,
+        DateTime.parse(_futureDate),
+      );
+      expect(
+        () => pausedUntil('unreadable'),
+        throwsA(
+          isA<PurchasesFailure>().having(
+            (failure) => '$failure',
+            'text',
+            isNot(contains('unreadable')),
+          ),
+        ),
+      );
+    });
+
+    for (final verification in VerificationResult.values) {
+      final isFromDeviceStore =
+          verification == VerificationResult.verifiedOnDevice;
+      test('data with the verification ${verification.name} comes from the '
+          '${isFromDeviceStore ? 'store of the device' : 'server'}', () {
+        expect(
+          customerSubscriptionOf(_customerInfo([], verification: verification))
+              .isFromDeviceStore,
+          isFromDeviceStore,
+        );
+      });
+    }
+
+    test('the texts of the data and its subscriptions name neither store nor '
+        'date', () {
+      final customer = customerSubscriptionOf(
+        _customerInfo([_subscription(expiresDate: _futureDate)]),
+      );
+
+      for (final text in ['$customer', '${customer.subscriptions.single}']) {
+        expect(text, isNot(contains('2026')));
+        expect(text, isNot(contains('appStore')));
+      }
     });
   });
 }

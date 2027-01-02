@@ -69,5 +69,36 @@ void main() {
       expect(tester.getSize(find.byType(FilledButton)).height, 48);
       expect(tester.getSize(find.byType(TextButton)).height, 48);
     });
+
+    testWidgets(
+      'a secondary action sits between the other two and is 48 high',
+      (tester) async {
+        await pumpComponent(
+          tester,
+          DialogFrame(
+            title: 'Titel',
+            primaryAction: FilledButton(
+              onPressed: () {},
+              child: const Text('Bestätigen'),
+            ),
+            secondaryAction: OutlinedButton(
+              onPressed: () {},
+              child: const Text('Weiter'),
+            ),
+            cancelLabel: 'Abbrechen',
+            onCancel: () {},
+          ),
+        );
+
+        expect(tester.getSize(find.byType(OutlinedButton)).height, 48);
+        expect(
+          tester.getCenter(find.byType(OutlinedButton)).dy,
+          inExclusiveRange(
+            tester.getCenter(find.byType(FilledButton)).dy,
+            tester.getCenter(find.byType(TextButton)).dy,
+          ),
+        );
+      },
+    );
   });
 }

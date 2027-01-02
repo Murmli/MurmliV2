@@ -148,7 +148,36 @@
         "title": "Konto löschen?",
         "message": "Dein Konto und alle zugehörigen Daten werden sofort und endgültig gelöscht. Das lässt sich nicht rückgängig machen.",
         "cancel": "Abbrechen",
-        "slideToDelete": "Zum Löschen schieben"
+        "slideToDelete": "Zum Löschen schieben",
+        "subscriptionMessages": {
+          "appStore": "Dein Abo endet dadurch nicht, du musst es selbst im App Store kündigen. Deine restlichen Credits verfallen.",
+          "googlePlay": "Dein Abo endet dadurch nicht, du musst es selbst bei Google Play kündigen. Deine restlichen Credits verfallen.",
+          "both": "Deine Abos enden dadurch nicht, du musst sie selbst im App Store und bei Google Play kündigen. Deine restlichen Credits verfallen.",
+          "cancelled": "Deine restlichen Credits verfallen.",
+          "undetermined": "Läuft noch ein Abo, endet es dadurch nicht, und dessen restliche Credits verfallen."
+        }
+      },
+      "subscriptionNotice": {
+        "title": "Dein Abo läuft weiter",
+        "titleBoth": "Deine Abos laufen weiter",
+        "titleUndetermined": "Hast du noch ein Abo?",
+        "appStoreOnThisDevice": "Wenn du dein Konto löschst, endet dein Abo nicht. Es verlängert sich und kostet weiter, bis du es selbst im App Store kündigst.",
+        "googlePlayOnThisDevice": "Wenn du dein Konto löschst, endet dein Abo nicht. Es verlängert sich und kostet weiter, bis du es selbst bei Google Play kündigst.",
+        "appStoreElsewhere": "Wenn du dein Konto löschst, endet dein Abo nicht. Es verlängert sich und kostet weiter, bis du es selbst im App Store kündigst. Öffne dafür auf deinem iPhone oder iPad die Einstellungen, tippe auf deinen Namen und dann auf „Abonnements“.",
+        "googlePlayElsewhere": "Wenn du dein Konto löschst, endet dein Abo nicht. Es verlängert sich und kostet weiter, bis du es selbst bei Google Play kündigst. Öffne dafür auf deinem Android-Gerät den Play Store, tippe auf dein Profilbild und dann auf „Zahlungen und Abos“.",
+        "bothWithAppStoreOnThisDevice": "Wenn du dein Konto löschst, enden deine Abos nicht. Im App Store und bei Google Play verlängert sich je eines, bis du beide selbst kündigst. Das bei Google Play kündigst du auf deinem Android-Gerät im Play Store unter „Zahlungen und Abos“.",
+        "bothWithGooglePlayOnThisDevice": "Wenn du dein Konto löschst, enden deine Abos nicht. Im App Store und bei Google Play verlängert sich je eines, bis du beide selbst kündigst. Das im App Store kündigst du auf deinem iPhone oder iPad in den Einstellungen unter deinem Namen und „Abonnements“.",
+        "undetermined": "Ob du noch ein Abo hast, lässt sich gerade nicht feststellen. Das Löschen deines Kontos beendet es nicht. Sieh bitte selbst im App Store und bei Google Play nach und kündige es dort, falls es sich noch verlängert.",
+        "manage": "Abo verwalten",
+        "continueToDeletion": "Weiter zum Löschen",
+        "cancel": "Abbrechen",
+        "checking": "Dein Abo wird geprüft …",
+        "manageFailedDialog": {
+          "title": "Abo-Verwaltung lässt sich nicht öffnen",
+          "appStore": "Öffne die Einstellungen deines iPhones oder iPads, tippe auf deinen Namen und dann auf „Abonnements“.",
+          "googlePlay": "Öffne den Play Store, tippe auf dein Profilbild und dann auf „Zahlungen und Abos“.",
+          "confirm": "Verstanden"
+        }
       },
       "appleDisconnectDialog": {
         "title": "Konto gelöscht",
