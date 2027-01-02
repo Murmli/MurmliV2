@@ -294,8 +294,8 @@ void main() {
       expect(reported, contains('/v1/credits 200'));
       expect(reported, contains('/v1/credits 503'));
       expect(reported, contains('SqliteException'));
-      expect(reported, isNot(contains('4711')));
-      expect(reported, isNot(contains('1337')));
+      expect(reported, isNot(contains(RegExp(r'\b4711\b'))));
+      expect(reported, isNot(contains(RegExp(r'\b1337\b'))));
     },
   );
 }

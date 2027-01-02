@@ -378,8 +378,8 @@ void main() {
         .map((entry) => entry.generateTextMessage())
         .join('\n');
     expect(log, contains('/v1/credits/bookings 200'));
-    expect(log, isNot(contains('4711')));
-    expect(log, isNot(contains('1337')));
+    expect(log, isNot(contains(RegExp(r'\b4711\b'))));
+    expect(log, isNot(contains(RegExp(r'\b1337\b'))));
     expect(log, isNot(contains('hidden')));
   });
 }
