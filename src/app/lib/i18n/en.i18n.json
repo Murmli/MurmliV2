@@ -532,6 +532,7 @@
     "unappliedChanges": {
       "general": "Some changes could not be applied.",
       "clockAhead": "Some changes could not be applied because your device's clock is ahead.",
+      "accountMayNotWrite": "Some changes couldn't be applied because your account can't make changes right now.",
       "more": "More",
       "clockDialog": {
         "title": "Check the time",
@@ -795,6 +796,11 @@
       "title": "No credits available right now",
       "hint": "That's why the AI isn't processing entries you add yourself at the moment."
     },
+    "refundLocked": {
+      "title": "Account locked",
+      "hint": "Your account is locked after a refund.",
+      "history": "Your account is locked after a refund. You can still see your past entries here."
+    },
     "validity": {
       "section": "Validity",
       "quota": "Allowance",
@@ -876,6 +882,23 @@
         "confirm": "Got it"
       }
     }
+  },
+  "accountRestriction": {
+    "titles": {
+      "write": "You can't make changes right now",
+      "share": "You can't share right now",
+      "takeOverOwnership": "You can't take over right now"
+    },
+    "messages": {
+      "refundLocked": "Your account is locked after a refund.",
+      "purchaseConfirming": "Your purchase is still being confirmed. There's nothing else you need to do.",
+      "withoutSubscription": "Your account has no subscription right now.",
+      "withCredits": "You're currently using Murmli with credits and no subscription.",
+      "general": "This isn't possible with your account at the moment."
+    },
+    "toSubscription": "Go to subscription",
+    "toPurchase": "View purchase",
+    "close": "Close"
   },
   "relativeTime": {
     "today": "today, ${time: DateFormat(\"h:mm a\")}",

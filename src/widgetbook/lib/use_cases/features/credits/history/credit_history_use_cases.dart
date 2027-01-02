@@ -10,18 +10,20 @@ import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
 import '../../../../support/credits/sample_credits.dart';
 
-Widget _history(CreditHistoryState state) => CustomScrollView(
-  slivers: [
-    SliverPadding(
-      padding: const EdgeInsetsDirectional.all(AppSpacing.screenMargin),
-      sliver: CreditHistorySliver(
-        state: state,
-        onLoadOlder: () {},
-        onRetry: () {},
-      ),
-    ),
-  ],
-);
+Widget _history(CreditHistoryState state, {bool isRefundLocked = false}) =>
+    CustomScrollView(
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsetsDirectional.all(AppSpacing.screenMargin),
+          sliver: CreditHistorySliver(
+            state: state,
+            isRefundLocked: isRefundLocked,
+            onLoadOlder: () {},
+            onRetry: () {},
+          ),
+        ),
+      ],
+    );
 
 @widgetbook.UseCase(
   name: 'Default',
@@ -30,6 +32,14 @@ Widget _history(CreditHistoryState state) => CustomScrollView(
 )
 Widget defaultCreditHistory(BuildContext context) =>
     _history(sampleCreditHistory());
+
+@widgetbook.UseCase(
+  name: 'Locked after a refund',
+  type: CreditHistorySliver,
+  path: '[Features]/Credits/History',
+)
+Widget refundLockedCreditHistory(BuildContext context) =>
+    _history(sampleCreditHistory(), isRefundLocked: true);
 
 @widgetbook.UseCase(
   name: 'More to load',

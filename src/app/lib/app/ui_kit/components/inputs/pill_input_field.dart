@@ -24,6 +24,7 @@ class PillInputField extends HookWidget {
     this.attachUnavailableHint,
     this.maxLength,
     this.initialText = '',
+    this.onLockedTap,
     super.key,
   });
 
@@ -43,6 +44,10 @@ class PillInputField extends HookWidget {
   final int? maxLength;
   final String initialText;
 
+  /// Locks the field while set: it keeps its text, takes no input, and a tap
+  /// or an attempt to send calls this in place of [onSubmitted].
+  final VoidCallback? onLockedTap;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
@@ -53,8 +58,19 @@ class PillInputField extends HookWidget {
     final placeholder = this.placeholder;
     final canSend = useValueListenable(controller).text.trim().isNotEmpty;
 
+    final onLockedTap = this.onLockedTap;
+    final isLocked = onLockedTap != null;
+    useEffect(() {
+      if (isLocked) {
+        focusNode.unfocus();
+      }
+      return null;
+    }, [isLocked]);
+
     void submit() {
-      if (controller.text.trim().isNotEmpty) {
+      if (onLockedTap != null) {
+        onLockedTap();
+      } else if (controller.text.trim().isNotEmpty) {
         onSubmitted(controller.text);
         controller.clear();
       }
@@ -71,44 +87,51 @@ class PillInputField extends HookWidget {
       child: Row(
         children: [
           Expanded(
-            child: Semantics(
-              label: label,
-              child: TextField(
-                controller: controller,
-                focusNode: focusNode,
-                decoration: InputDecoration.collapsed(
-                  hintText: placeholder == null ? hint : null,
-                  hint: placeholder == null
-                      ? null
-                      : Semantics(
-                          label: hint,
-                          excludeSemantics: true,
-                          child: Text(
-                            placeholder,
-                            style: hintStyle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onLockedTap,
+              child: Semantics(
+                label: label,
+                child: TextField(
+                  readOnly: isLocked,
+                  // Without it a tap would focus the field despite readOnly.
+                  ignorePointers: isLocked,
+                  controller: controller,
+                  focusNode: focusNode,
+                  decoration: InputDecoration.collapsed(
+                    hintText: placeholder == null ? hint : null,
+                    hint: placeholder == null
+                        ? null
+                        : Semantics(
+                            label: hint,
+                            excludeSemantics: true,
+                            child: Text(
+                              placeholder,
+                              style: hintStyle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
-                        ),
-                  hintStyle: hintStyle,
-                  // Overrides the theme's 56 px minimum, which would push the text to the top.
-                  constraints: const BoxConstraints(),
-                ),
-                style: textTheme.bodyMedium?.copyWith(color: colors.ink),
-                textInputAction: TextInputAction.send,
-                textCapitalization: TextCapitalization.sentences,
-                maxLines: 1,
-                inputFormatters: [
-                  // A single-line EditableText drops "\n" before this runs.
-                  FilteringTextInputFormatter.deny(
-                    RegExp(r'[\r\n]+'),
-                    replacementString: ' ',
+                    hintStyle: hintStyle,
+                    // Overrides the theme's 56 px minimum, which would push the text to the top.
+                    constraints: const BoxConstraints(),
                   ),
-                  if (maxLength case final limit?)
-                    Utf16LengthLimitingFormatter(limit),
-                ],
-                onTapOutside: (_) => focusNode.unfocus(),
-                onEditingComplete: submit,
+                  style: textTheme.bodyMedium?.copyWith(color: colors.ink),
+                  textInputAction: TextInputAction.send,
+                  textCapitalization: TextCapitalization.sentences,
+                  maxLines: 1,
+                  inputFormatters: [
+                    // A single-line EditableText drops "\n" before this runs.
+                    FilteringTextInputFormatter.deny(
+                      RegExp(r'[\r\n]+'),
+                      replacementString: ' ',
+                    ),
+                    if (maxLength case final limit?)
+                      Utf16LengthLimitingFormatter(limit),
+                  ],
+                  onTapOutside: (_) => focusNode.unfocus(),
+                  onEditingComplete: submit,
+                ),
               ),
             ),
           ),

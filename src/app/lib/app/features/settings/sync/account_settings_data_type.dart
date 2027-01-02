@@ -5,14 +5,18 @@ import '../../../core/sync/data_types/single_record_data_type.dart';
 import '../../../core/sync/data_types/sync_command_kind.dart';
 import '../../../core/sync/data_types/sync_data_type.dart';
 import '../../../core/sync/data_types/sync_field_reading.dart';
+import '../../../core/sync/protocol/sync_response.dart';
 
 const accountSettingsLanguageField = 'language';
 const accountSettingsSendErrorReportsField = 'sendErrorReports';
+const accountSettingsOverridesId = 1;
 
 /// The settings of an account, the single record of its personal scope with
 /// the id of that scope. Every setting is its own field group, so a command
 /// carries only the settings it changes.
-class AccountSettingsDataType with SingleRecordDataType {
+class AccountSettingsDataType
+    with SingleRecordDataType
+    implements SyncRejectionHandler {
   const AccountSettingsDataType();
 
   @override
@@ -121,6 +125,37 @@ class AccountSettingsDataType with SingleRecordDataType {
   @override
   Future<String?> scopeLabel(AppDatabase database, String scopeId) async =>
       null;
+
+  // What the overrides already hold was chosen after the rejected command.
+  @override
+  Future<bool> takeOverRejection(
+    AppDatabase database, {
+    required Map<String, Object?> fields,
+    required SyncRejectionReason reason,
+  }) async {
+    if (reason != SyncRejectionReason.accountMayNotWrite) {
+      return false;
+    }
+    final overrides = await database
+        .select(database.accountSettingsOverrides)
+        .getSingleOrNull();
+    await database
+        .into(database.accountSettingsOverrides)
+        .insertOnConflictUpdate(
+          AccountSettingsOverridesCompanion.insert(
+            id: const Value(accountSettingsOverridesId),
+            language: Value(
+              overrides?.language ??
+                  fields[accountSettingsLanguageField] as String?,
+            ),
+            sendErrorReports: Value(
+              overrides?.sendErrorReports ??
+                  fields[accountSettingsSendErrorReportsField] as bool?,
+            ),
+          ),
+        );
+    return true;
+  }
 
   Future<void> _updateSentSettings(
     AppDatabase database,

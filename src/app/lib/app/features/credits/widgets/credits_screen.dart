@@ -6,6 +6,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../i18n/strings.g.dart';
+import '../../../core/account_status/current_account_status_provider.dart';
 import '../../../core/lifecycle/app_foreground_provider.dart';
 import '../../../core/time/clock_provider.dart';
 import '../../../core/time/relative_time_label.dart';
@@ -48,6 +49,8 @@ class CreditsScreen extends HookConsumerWidget {
         CreditsUnread() || CreditsLoading() || CreditsUnavailable() => null,
       },
       history: ref.watch(creditHistoryProvider),
+      isRefundLocked:
+          ref.watch(currentAccountStatusProvider)?.refundLocked ?? false,
       onBack: () => unawaited(context.router.maybePop()),
       onRefresh: () => Future.wait([
         credits.refresh(),

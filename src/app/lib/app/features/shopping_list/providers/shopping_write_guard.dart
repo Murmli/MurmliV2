@@ -17,6 +17,8 @@ Future<ShoppingWriteResult> guardShoppingWrite(
     return const ShoppingWriteResult.listUnavailable();
   } on ShoppingListNotOwnedException {
     return const ShoppingWriteResult.notOwned();
+  } on AccountMayNotWriteException {
+    return const ShoppingWriteResult.accountMayNotWrite();
   }
 }
 

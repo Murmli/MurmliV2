@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../core/identifiers/new_uuid.dart';
 import '../../../../../ui_kit/components/dialogs/confirmation/async_confirmation_dialog.dart';
+import '../../../../credits/models/restriction/restricted_action.dart';
+import '../../../../credits/widgets/restriction/show_account_restriction.dart';
 import '../../../models/sharing/members/membership_change.dart';
 import '../../../models/sharing/members/membership_change_state.dart';
 import '../../../providers/sharing/members/change_membership_provider.dart';
@@ -52,6 +56,19 @@ class _MembershipChangeDialog extends ConsumerWidget {
     final isCurrent = ModalRoute.isCurrentOf(context) ?? false;
     if (state is MembershipChangeDone && isCurrent) {
       WidgetsBinding.instance.addPostFrameCallback((_) => close());
+    }
+    if (state is MembershipChangeRestricted && isCurrent) {
+      final container = ProviderScope.containerOf(context, listen: false);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        close();
+        unawaited(
+          showAccountRestriction(
+            container,
+            RestrictedAction.takeOverOwnership,
+            routeSettings: shoppingListOverlaySettings,
+          ),
+        );
+      });
     }
     return MembershipChangeView(
       change: change,

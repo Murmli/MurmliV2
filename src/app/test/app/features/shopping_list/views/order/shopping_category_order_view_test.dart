@@ -19,28 +19,39 @@ class _Reports {
   final orders = <List<MarketCategory>>[];
   var resets = 0;
   var backs = 0;
+  var refusals = 0;
 }
 
-Widget _view(List<MarketCategory> order, _Reports reports) =>
-    TranslationProvider(
-      child: MaterialApp(
-        theme: AppTheme.light,
-        locale: const Locale('de'),
-        localizationsDelegates: GlobalMaterialLocalizations.delegates,
-        supportedLocales: const [Locale('de')],
-        home: ShoppingCategoryOrderView(
-          order: order,
-          onOrderChanged: reports.orders.add,
-          onResetOrder: () => reports.resets++,
-          onBack: () => reports.backs++,
-        ),
-      ),
-    );
+Widget _view(
+  List<MarketCategory> order,
+  _Reports reports, {
+  bool mayChange = true,
+}) => TranslationProvider(
+  child: MaterialApp(
+    theme: AppTheme.light,
+    locale: const Locale('de'),
+    localizationsDelegates: GlobalMaterialLocalizations.delegates,
+    supportedLocales: const [Locale('de')],
+    home: ShoppingCategoryOrderView(
+      order: order,
+      onOrderChanged: reports.orders.add,
+      onResetOrder: () => reports.resets++,
+      onBack: () => reports.backs++,
+      ensureMayChange: () {
+        if (!mayChange) {
+          reports.refusals++;
+        }
+        return mayChange;
+      },
+    ),
+  ),
+);
 
 Future<_Reports> _pumpOrder(
   WidgetTester tester, {
   List<MarketCategory> order = MarketCategory.values,
   Size size = const Size(400, 4000),
+  bool mayChange = true,
 }) async {
   disableAnimations(tester);
   tester.view
@@ -48,7 +59,7 @@ Future<_Reports> _pumpOrder(
     ..devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final reports = _Reports();
-  await tester.pumpWidget(_view(order, reports));
+  await tester.pumpWidget(_view(order, reports, mayChange: mayChange));
   return reports;
 }
 
@@ -409,5 +420,45 @@ void main() {
       reports.orders.forEach(_expectCompleteOrder);
       expect(_shownOrder(tester), reports.orders.last);
     });
+  });
+
+  group('ShoppingCategoryOrderView without the right to change', () {
+    final changedOrder = MarketCategory.values.reversed.toList();
+
+    final attempts = <String, Future<void> Function(WidgetTester tester)>{
+      'dragging a row': (tester) => _drag(tester, 0, 2 * _rowStride),
+      'the move button': (tester) =>
+          tester.tap(_button('„Verschiedenes“ nach unten')),
+      'restoring the default': (tester) => tester.tap(_restoreDefault()),
+    };
+    for (final MapEntry(key: name, value: attempt) in attempts.entries) {
+      testWidgets('$name asks once and leaves the order as it is', (
+        tester,
+      ) async {
+        final reports = await _pumpOrder(
+          tester,
+          order: changedOrder,
+          mayChange: false,
+        );
+        final haptics = recordHaptics(tester);
+        final firstRowTop = tester
+            .getTopLeft(find.byType(ShoppingCategoryOrderRow).first)
+            .dy;
+
+        await attempt(tester);
+        await tester.pumpAndSettle();
+
+        expect(reports.refusals, 1);
+        expect(_shownOrder(tester), changedOrder);
+        expect(
+          tester.getTopLeft(find.byType(ShoppingCategoryOrderRow).first).dy,
+          firstRowTop,
+        );
+        expect(reports.orders, isEmpty);
+        expect(reports.resets, 0);
+        expect(find.text('Zurücksetzen'), findsNothing);
+        expect(haptics, isEmpty);
+      });
+    }
   });
 }

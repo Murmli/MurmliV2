@@ -1,5 +1,6 @@
 import 'package:app/app/ui_kit/components/inputs/pill_input_field.dart';
 import 'package:app/app/ui_kit/foundations/app_symbols.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -20,6 +21,7 @@ Future<List<String>> _pumpField(
   String? attachUnavailableHint,
   int? maxLength,
   String initialText = '',
+  VoidCallback? onLockedTap,
 }) async {
   final submitted = <String>[];
   await pumpComponent(
@@ -37,6 +39,7 @@ Future<List<String>> _pumpField(
         attachUnavailableHint: attachUnavailableHint,
         maxLength: maxLength,
         initialText: initialText,
+        onLockedTap: onLockedTap,
       ),
     ),
   );
@@ -154,6 +157,124 @@ void main() {
         await _tapSend(tester);
 
         expect(submitted, ['Milch']);
+      });
+    });
+
+    group('locked', () {
+      testWidgets('a tap calls the callback without focus or keyboard', (
+        tester,
+      ) async {
+        var lockedTaps = 0;
+        await _pumpField(tester, onLockedTap: () => lockedTaps++);
+
+        await tester.tap(find.byType(TextField));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byType(TextField));
+        await tester.pumpAndSettle();
+
+        expect(lockedTaps, 2);
+        expect(_hasFocus(tester), isFalse);
+        expect(tester.testTextInput.isVisible, isFalse);
+      });
+
+      for (final platform in [TargetPlatform.android, TargetPlatform.iOS]) {
+        testWidgets(
+          'the screen reader keeps the label and its tap calls the callback '
+          'on ${platform.name}',
+          (tester) async {
+            final handle = tester.ensureSemantics();
+            var lockedTaps = 0;
+            await _pumpField(tester, onLockedTap: () => lockedTaps++);
+            final field = find.semantics.byLabel('$_label\n$_hint');
+
+            expect(
+              field,
+              isSemantics(
+                isTextField: true,
+                isReadOnly: true,
+                hasTapAction: true,
+                hasFocusAction: false,
+              ),
+            );
+            tester.semantics.tap(field);
+            await tester.pumpAndSettle();
+
+            expect(lockedTaps, 1);
+            expect(_hasFocus(tester), isFalse);
+            handle.dispose();
+          },
+          variant: TargetPlatformVariant.only(platform),
+        );
+      }
+
+      testWidgets(
+        'moving the focus across it with the keyboard calls nothing',
+        (tester) async {
+          var lockedTaps = 0;
+          await pumpComponent(
+            tester,
+            Column(
+              children: [
+                TextButton(onPressed: () {}, child: const Text('before')),
+                PillInputField(
+                  hint: _hint,
+                  label: _label,
+                  sendLabel: _sendLabel,
+                  onSubmitted: (_) {},
+                  onLockedTap: () => lockedTaps++,
+                ),
+                TextButton(onPressed: () {}, child: const Text('after')),
+              ],
+            ),
+          );
+          bool isFocused(String label) =>
+              Focus.of(tester.element(find.text(label))).hasPrimaryFocus;
+
+          await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+          await tester.pump();
+          expect(isFocused('before'), isTrue);
+          for (var step = 0; step < 3 && !isFocused('after'); step++) {
+            await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+            await tester.pump();
+          }
+
+          expect(isFocused('after'), isTrue);
+          expect(lockedTaps, 0);
+          expect(tester.testTextInput.isVisible, isFalse);
+        },
+      );
+
+      testWidgets('locking it while typing closes the keyboard and keeps the '
+          'text, also when sending', (tester) async {
+        var lockedTaps = 0;
+        await _pumpField(tester);
+        await enterFieldText(tester, 'Milch');
+        expect(tester.testTextInput.isVisible, isTrue);
+
+        final submitted = await _pumpField(
+          tester,
+          onLockedTap: () => lockedTaps++,
+        );
+        await tester.pumpAndSettle();
+
+        expect(_hasFocus(tester), isFalse);
+        expect(tester.testTextInput.isVisible, isFalse);
+
+        await _tapSend(tester);
+
+        expect(lockedTaps, 1);
+        expect(submitted, isEmpty);
+        expect(fieldText(tester), 'Milch');
+      });
+
+      testWidgets('unlocking it sends the kept text', (tester) async {
+        await _pumpField(tester, initialText: 'Milch', onLockedTap: () {});
+
+        final submitted = await _pumpField(tester);
+        await _tapSend(tester);
+
+        expect(submitted, ['Milch']);
+        expect(fieldText(tester), isEmpty);
       });
     });
 

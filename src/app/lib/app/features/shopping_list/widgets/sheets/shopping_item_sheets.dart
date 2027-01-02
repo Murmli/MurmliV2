@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../i18n/strings.g.dart';
 import '../../../../core/time/clock_provider.dart';
 import '../../../../ui_kit/components/sheets/bottom_sheet_frame.dart';
+import '../../../credits/models/restriction/restricted_action.dart';
+import '../../../credits/widgets/restriction/show_account_restriction.dart';
 import '../../models/categories/market_category.dart';
 import '../../models/items/shopping_item.dart';
 import '../../models/items/shopping_item_edit.dart';
@@ -81,6 +83,9 @@ Future<void> openShoppingItemEditor(
   String listId,
   ShoppingItem tappedItem,
 ) async {
+  if (!ensureAccountMay(ref, RestrictedAction.write)) {
+    return;
+  }
   final current = _storedItemOf(ref, listId, tappedItem);
   final messenger = ScaffoldMessenger.of(context);
   final translations = context.t;
@@ -109,6 +114,9 @@ Future<void> _openCategoryChoice(
   String listId,
   ShoppingItem tappedItem,
 ) async {
+  if (!ensureAccountMay(ref, RestrictedAction.write)) {
+    return;
+  }
   final current = _storedItemOf(ref, listId, tappedItem);
   final report = shoppingWriteReporter(context);
   final update = _itemUpdaterOf(ref);

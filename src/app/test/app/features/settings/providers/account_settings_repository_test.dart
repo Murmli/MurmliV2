@@ -1,9 +1,12 @@
+import 'package:app/app/core/account_status/account_status.dart';
+import 'package:app/app/core/account_status/account_status_data_type.dart';
 import 'package:app/app/core/sync/sync_core.dart';
 import 'package:app/app/features/settings/app_language.dart';
 import 'package:app/app/features/settings/providers/account_settings_repository.dart';
 import 'package:app/app/features/settings/sync/account_settings_data_type.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../../helpers/account_statuses.dart';
 import '../../../../helpers/authentication.dart';
 import '../../../core/sync/sync_test_setup.dart';
 import 'account_settings_test_setup.dart';
@@ -14,13 +17,37 @@ void main() {
 
   setUp(() async {
     harness = await SyncTestHarness.start(
-      dataTypes: const [AccountSettingsDataType()],
+      dataTypes: const [AccountSettingsDataType(), AccountStatusDataType()],
     );
     repository = harness.container.read(accountSettingsRepositoryProvider);
   });
 
-  Future<void> completeFirstRoundWith(Map<String, Object?>? record) =>
-      harness.completeFirstRound(records: [?record]);
+  Future<void> completeFirstRoundWith(
+    Map<String, Object?>? record, {
+    AccountStatus? status,
+  }) => harness.completeFirstRound(
+    records: [?record, if (status != null) accountStatusRecord(status)],
+  );
+
+  Future<void> receiveStatus(AccountStatus status) async {
+    harness.server.answer(
+      (_) => harness.response(
+        token: 'next-token',
+        scopes: [
+          scopeBlock(personalScopeId, records: [accountStatusRecord(status)]),
+        ],
+      ),
+    );
+    expect(await harness.core.runRound(), roundOutcome);
+  }
+
+  Future<List<(String?, bool?)>> storedOverrides() async => [
+    for (final overrides
+        in await harness.database
+            .select(harness.database.accountSettingsOverrides)
+            .get())
+      (overrides.language, overrides.sendErrorReports),
+  ];
 
   group('reconcileAndRead', () {
     for (final (
@@ -38,7 +65,7 @@ void main() {
             AppLanguage,
             bool?,
             List<List<Object?>>,
-            SyncedAccountSettings,
+            EffectiveAccountSettings,
           )
         >[
           (
@@ -288,6 +315,164 @@ void main() {
       await repository.setSendErrorReports(false);
 
       expect(await queuedCommands(harness), isEmpty);
+    });
+  });
+
+  group('without the right to write', () {
+    test('a change is stored for the device and queues nothing', () async {
+      await completeFirstRoundWith(
+        accountSettingsRecord(language: 'english', sendErrorReports: true),
+        status: readOnlyStatus,
+      );
+
+      await repository.setLanguage(AppLanguage.german);
+      await repository.setSendErrorReports(false);
+
+      expect(await storedOverrides(), [('german', false)]);
+      expect(await queuedCommands(harness), isEmpty);
+    });
+
+    test('the merge stores what it would send and runs only once', () async {
+      await completeFirstRoundWith(
+        accountSettingsRecord(sendErrorReports: true),
+        status: readOnlyStatus,
+      );
+
+      final merged = await repository.reconcileAndRead(
+        deviceLanguage: AppLanguage.german,
+        deviceSendsErrorReports: false,
+      );
+      await repository.reconcileAndRead(
+        deviceLanguage: AppLanguage.english,
+        deviceSendsErrorReports: true,
+      );
+
+      expect(merged, (language: 'german', sendErrorReports: false));
+      expect(await storedOverrides(), [('german', false)]);
+      expect(await queuedCommands(harness), isEmpty);
+    });
+
+    test('the merge keeps a choice the preferences of the device missed '
+        'because the app ended', () async {
+      await completeFirstRoundWith(null, status: readOnlyStatus);
+      await repository.setSendErrorReports(false);
+
+      final settings = await repository.reconcileAndRead(
+        deviceLanguage: AppLanguage.system,
+        deviceSendsErrorReports: true,
+      );
+
+      expect(settings.sendErrorReports, isFalse);
+    });
+  });
+
+  group('once the account may write again', () {
+    for (final (
+          description,
+          accountSendsErrorReports,
+          deviceChoice,
+          expectedCommands,
+          expectedValue,
+        )
+        in <(String, bool?, bool, List<List<Object?>>, bool)>[
+          (
+            'off replaces on in the account',
+            true,
+            false,
+            [
+              [
+                'setFields',
+                {'sendErrorReports': false},
+              ],
+            ],
+            false,
+          ),
+          ('on does not replace off in the account', false, true, [], false),
+          (
+            'on goes into an account without a value',
+            null,
+            true,
+            [
+              [
+                'setFields',
+                {'sendErrorReports': true},
+              ],
+            ],
+            true,
+          ),
+        ]) {
+      test('error reports chosen without the right: $description', () async {
+        await completeFirstRoundWith(
+          accountSettingsRecord(
+            language: 'english',
+            sendErrorReports: accountSendsErrorReports,
+          ),
+          status: readOnlyStatus,
+        );
+        await repository.setSendErrorReports(deviceChoice);
+        await receiveStatus(creditsStatus);
+
+        final settings = await repository.reconcileAndRead(
+          deviceLanguage: AppLanguage.english,
+          deviceSendsErrorReports: deviceChoice,
+        );
+
+        expect(settings, (
+          language: 'english',
+          sendErrorReports: expectedValue,
+        ));
+        expect(await queuedCommands(harness), expectedCommands);
+        expect(await storedOverrides(), isEmpty);
+      });
+    }
+
+    test('a new choice equal to the account wins over the stored one and '
+        'keeps the other setting', () async {
+      await completeFirstRoundWith(
+        accountSettingsRecord(language: 'english', sendErrorReports: true),
+        status: readOnlyStatus,
+      );
+      await repository.setSendErrorReports(false);
+      await repository.setLanguage(AppLanguage.german);
+      await receiveStatus(creditsStatus);
+
+      await repository.setSendErrorReports(true);
+      expect(await queuedCommands(harness), isEmpty);
+      final settings = await repository.reconcileAndRead(
+        deviceLanguage: AppLanguage.german,
+        deviceSendsErrorReports: true,
+      );
+
+      expect(settings, (language: 'german', sendErrorReports: true));
+      expect(await queuedCommands(harness), [
+        [
+          'setFields',
+          {'language': 'german'},
+        ],
+      ]);
+    });
+
+    test('a new language wins over the stored one', () async {
+      await completeFirstRoundWith(
+        accountSettingsRecord(language: 'english'),
+        status: readOnlyStatus,
+      );
+      await repository.setLanguage(AppLanguage.german);
+      await receiveStatus(creditsStatus);
+
+      await repository.setLanguage(AppLanguage.system);
+      final settings = await repository.reconcileAndRead(
+        deviceLanguage: AppLanguage.system,
+        deviceSendsErrorReports: null,
+      );
+
+      expect(settings.language, 'system');
+      expect(await queuedCommands(harness), [
+        [
+          'setFields',
+          {'language': 'system'},
+        ],
+      ]);
     });
   });
 }

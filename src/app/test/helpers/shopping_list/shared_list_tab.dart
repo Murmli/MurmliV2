@@ -6,6 +6,7 @@ import 'package:clock/clock.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:hooks_riverpod/misc.dart' show Override;
 
 import 'invitations.dart';
 import 'shopping_list_tab.dart';
@@ -15,6 +16,7 @@ Future<ProviderContainer> openSharedListTab(
   FakeInvitationServer server, {
   required List<Map<String, Object?>> scopes,
   required String listId,
+  List<Override> overrides = const [],
 }) async {
   tester.view
     ..physicalSize = const Size(400, 1000)
@@ -27,7 +29,7 @@ Future<ProviderContainer> openSharedListTab(
   final container = await openShoppingListTab(
     tester,
     clock: clock,
-    overrides: [inBackground],
+    overrides: [inBackground, ...overrides],
   );
   server.connect(container);
   await tester.runAsync(container.read(syncCoreProvider).runRound);

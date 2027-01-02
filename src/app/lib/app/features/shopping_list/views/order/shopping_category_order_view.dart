@@ -24,6 +24,7 @@ class ShoppingCategoryOrderView extends HookWidget {
     required this.onOrderChanged,
     required this.onResetOrder,
     required this.onBack,
+    this.ensureMayChange,
     super.key,
   });
 
@@ -33,6 +34,10 @@ class ShoppingCategoryOrderView extends HookWidget {
   final ValueChanged<List<MarketCategory>> onOrderChanged;
   final VoidCallback onResetOrder;
   final VoidCallback onBack;
+
+  /// Asked before every change and before the reset confirmation; false leaves
+  /// the order as it is.
+  final bool Function()? ensureMayChange;
 
   @override
   Widget build(BuildContext context) {
@@ -71,6 +76,8 @@ class ShoppingCategoryOrderView extends HookWidget {
           : order;
     }
 
+    bool mayChange() => ensureMayChange?.call() ?? true;
+
     void move(int oldIndex, int newIndex) {
       final reordered = [...currentOrder()];
       reordered.insert(newIndex, reordered.removeAt(oldIndex));
@@ -81,6 +88,9 @@ class ShoppingCategoryOrderView extends HookWidget {
     // The moved row is a new element, so its button would lose the focus that
     // repeated taps rely on; at an end the other button takes it.
     void moveByButton(int index, {required bool up}) {
+      if (!mayChange()) {
+        return;
+      }
       final newIndex = up ? index - 1 : index + 1;
       final nodes = moveFocusNodes[currentOrder()[index]]!;
       move(index, newIndex);
@@ -95,6 +105,9 @@ class ShoppingCategoryOrderView extends HookWidget {
     }
 
     Future<void> restoreDefault() async {
+      if (!mayChange()) {
+        return;
+      }
       final confirmed = await showResetOrderConfirmation(context);
       if (!confirmed || !context.mounted) {
         return;
@@ -139,7 +152,11 @@ class ShoppingCategoryOrderView extends HookWidget {
                     variant: CardSliverVariant.elevated,
                     sliver: SliverReorderableList(
                       itemCount: shown.length,
-                      onReorderItem: move,
+                      onReorderItem: (oldIndex, newIndex) {
+                        if (mayChange()) {
+                          move(oldIndex, newIndex);
+                        }
+                      },
                       proxyDecorator: (child, index, animation) => DecoratedBox(
                         decoration: BoxDecoration(
                           color: colors.surface,

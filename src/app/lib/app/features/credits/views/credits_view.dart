@@ -29,6 +29,7 @@ class CreditsView extends HookWidget {
     required this.state,
     required this.fetchedAtLabel,
     required this.history,
+    required this.isRefundLocked,
     required this.onBack,
     required this.onRefresh,
     required this.onLoadOlderBookings,
@@ -41,6 +42,7 @@ class CreditsView extends HookWidget {
   /// When the credits shown were fetched, `null` without any.
   final String? fetchedAtLabel;
   final CreditHistoryState history;
+  final bool isRefundLocked;
   final VoidCallback onBack;
   final RefreshCallback onRefresh;
   final VoidCallback onLoadOlderBookings;
@@ -119,6 +121,7 @@ class CreditsView extends HookWidget {
                     child: _CreditsSummary(
                       credits: snapshot.credits,
                       outdatedSince: mayBeOutdated ? fetchedAtLabel : null,
+                      isRefundLocked: isRefundLocked,
                     ),
                   ),
                 ),
@@ -132,6 +135,7 @@ class CreditsView extends HookWidget {
                   ),
                   sliver: CreditHistorySliver(
                     state: history,
+                    isRefundLocked: isRefundLocked,
                     onLoadOlder: onLoadOlderBookings,
                     onRetry: retry,
                   ),
@@ -146,12 +150,17 @@ class CreditsView extends HookWidget {
 }
 
 class _CreditsSummary extends StatelessWidget {
-  const _CreditsSummary({required this.credits, required this.outdatedSince});
+  const _CreditsSummary({
+    required this.credits,
+    required this.outdatedSince,
+    required this.isRefundLocked,
+  });
 
   final Credits credits;
 
   /// `null` while the credits are up to date.
   final String? outdatedSince;
+  final bool isRefundLocked;
 
   @override
   Widget build(BuildContext context) {
@@ -170,7 +179,14 @@ class _CreditsSummary extends StatelessWidget {
             message: texts.outdated.lastFetched(time: time),
             tone: InlineNoticeTone.info,
           ),
-        if (balance <= 0)
+        if (isRefundLocked)
+          InlineNotice(
+            icon: Symbols.lock_rounded,
+            title: texts.refundLocked.title,
+            message: texts.refundLocked.hint,
+            tone: InlineNoticeTone.info,
+          )
+        else if (balance <= 0)
           InlineNotice(
             icon: Symbols.hourglass_empty_rounded,
             title: texts.notCovered.title,

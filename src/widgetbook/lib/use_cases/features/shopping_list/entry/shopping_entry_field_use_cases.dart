@@ -14,6 +14,7 @@ Widget _field(BuildContext context, {String initialText = ''}) => Padding(
       placeholder: context.t.shoppingList.entry.examples.first,
       initialText: initialText,
       onSubmitted: (_) {},
+      onLockedTap: context.knobs.boolean(label: 'Locked') ? () {} : null,
     ),
   ),
 );

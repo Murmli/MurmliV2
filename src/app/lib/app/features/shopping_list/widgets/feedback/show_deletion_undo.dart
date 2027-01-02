@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../i18n/strings.g.dart';
 import '../../../../ui_kit/components/notices/countdown_bar.dart';
 import '../../../../ui_kit/foundations/app_spacing.dart';
+import '../../../credits/models/restriction/restricted_action.dart';
+import '../../../credits/widgets/restriction/show_account_restriction.dart';
 import '../../models/items/shopping_item.dart';
 import '../../models/screen/cleanup_preview.dart';
 import '../../models/screen/cleanup_scope.dart';
@@ -78,6 +80,9 @@ Future<ShoppingWriteResult> _deleteWithUndo(
   delete,
   required String Function(List<ShoppingItem> queuedItems) message,
 }) async {
+  if (!ensureAccountMay(ref, RestrictedAction.write)) {
+    return const ShoppingWriteResult.accountMayNotWrite();
+  }
   final actions = ref.read(shoppingItemActionsProvider);
   final queue = ref.read(deletionUndoQueueProvider.notifier);
   final duration = snackBarActionDuration(

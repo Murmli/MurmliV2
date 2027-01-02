@@ -7,6 +7,17 @@ import 'test_data_types.dart';
 
 const _boardId = 'board-scope';
 
+Map<String, Object?> _rejection(
+  String commandId, {
+  String reason = 'accountMayNotWrite',
+}) => commandResult(commandId, 'rejected', reason: reason);
+
+Map<String, Object?> _repeatedRejection(String commandId) => {
+  'commandId': commandId,
+  'status': 'alreadyProcessed',
+  'original': {'status': 'rejected', 'reason': 'accountMayNotWrite'},
+};
+
 void main() {
   late SyncTestHarness harness;
 
@@ -239,6 +250,31 @@ void main() {
       );
     });
 
+    test('leaves the notice of the removal when the same response rejects a '
+        'change of its root because the account may not write', () async {
+      await harness.setField(testBoard, _boardId, 'Party', scopeId: _boardId);
+      answerRemovedBoard(
+        removedByOwnAccount: false,
+        results: [
+          for (final command in await harness.readCommands())
+            command.scopeId == _boardId
+                ? _rejection(command.id)
+                : commandResult(command.id, 'applied'),
+        ],
+      );
+
+      await harness.core.runRound();
+
+      expect(
+        [
+          for (final notice in await harness.core.watchNotices().first)
+            (notice.kind, notice.scopeId),
+        ],
+        [(SyncNoticeKind.removedScope, _boardId)],
+      );
+      expect(harness.core.wasRemovedByOwnAccount(_boardId), isFalse);
+    });
+
     test('dismissRemovedScopeNotice removes only the removal notice of its '
         'scope', () async {
       answerRemovedBoard(removedByOwnAccount: false);
@@ -360,6 +396,116 @@ void main() {
       expect(harness.core.heldCommandsRemaining(), isNull);
       expect(harness.core.releaseHeldCommands(), isFalse);
       expect(harness.core.hasReleasedHeldCommands(), isFalse);
+    });
+  });
+
+  group('runRound with the rejected creation of a board', () {
+    setUp(() async {
+      await harness.completeFirstRound();
+      await harness.create(testBoard, _boardId, 'Groceries', scopeId: _boardId);
+      await harness.create(testCard, 'card-1', 'Milk', scopeId: _boardId);
+      await harness.create(testCard, 'card-2', 'Bread', scopeId: _boardId);
+    });
+
+    Map<String, Object?> rejectAll(
+      RequestBody requestBody, {
+      Map<String, Object?> Function(String commandId) result = _rejection,
+      bool namesBoard = true,
+      bool coversAllScopes = false,
+    }) => harness.response(
+      token: 'second-token',
+      results: [
+        for (final commandId in sentCommandIds(requestBody)) result(commandId),
+      ],
+      coversAllScopes: coversAllScopes,
+      scopes: [
+        if (coversAllScopes) scopeBlock(personalScopeId, fullState: true),
+      ],
+      removedScopes: [
+        if (namesBoard) {'scopeId': _boardId, 'removedByOwnAccount': false},
+      ],
+    );
+
+    Future<void> expectOnlyRejectionNotice() async {
+      expect(await harness.readScopeIds(), [personalScopeId]);
+      expect(await testBoard.readRecords(harness.database), isEmpty);
+      expect(await testCard.readRecords(harness.database), isEmpty);
+      expect(await harness.readCommands(), isEmpty);
+      final [notice] = await harness.core.watchNotices().first;
+      expect(
+        (notice.kind, notice.scopeId, notice.reason, notice.label),
+        (
+          SyncNoticeKind.rejectedCommand,
+          _boardId,
+          'accountMayNotWrite',
+          'Groceries',
+        ),
+      );
+      expect(harness.core.wasRemovedByOwnAccount(_boardId), isTrue);
+    }
+
+    test('because the account may not write leaves one notice with the reason '
+        'instead of the one of a removal', () async {
+      harness.server.answer(rejectAll);
+
+      await harness.core.runRound();
+
+      await expectOnlyRejectionNotice();
+    });
+
+    test('whose first answer was lost leaves the same notice', () async {
+      harness.server.answer(
+        (requestBody) => rejectAll(requestBody, result: _repeatedRejection),
+      );
+
+      await harness.core.runRound();
+
+      await expectOnlyRejectionNotice();
+    });
+
+    test('leaves the same notice when a response covering all scopes only '
+        'lacks the board', () async {
+      harness.server.answer(
+        (requestBody) =>
+            rejectAll(requestBody, namesBoard: false, coversAllScopes: true),
+      );
+
+      await harness.core.runRound();
+
+      await expectOnlyRejectionNotice();
+    });
+
+    test(
+      'also drops the changes of the board made during the request',
+      () async {
+        final held = harness.server.answerAfterRelease(rejectAll);
+        final round = harness.core.runRound();
+        await held.arrived;
+        await harness.create(testCard, 'card-3', 'Eggs', scopeId: _boardId);
+        held.release();
+
+        await round;
+
+        await expectOnlyRejectionNotice();
+      },
+    );
+
+    test('for another reason leaves the notice of a removal', () async {
+      harness.server.answer(
+        (requestBody) => rejectAll(
+          requestBody,
+          result: (commandId) => _rejection(commandId, reason: 'limitExceeded'),
+        ),
+      );
+
+      await harness.core.runRound();
+
+      final [notice] = await harness.core.watchNotices().first;
+      expect(
+        (notice.kind, notice.scopeId, notice.label),
+        (SyncNoticeKind.removedScope, _boardId, 'Groceries'),
+      );
+      expect(harness.core.wasRemovedByOwnAccount(_boardId), isFalse);
     });
   });
 

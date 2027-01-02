@@ -1,8 +1,13 @@
+import 'package:app/app/core/account_status/account_status.dart';
+import 'package:app/app/core/account_status/synced_account_status_provider.dart';
 import 'package:app/app/core/api/failed_api_request_trace_id_provider.dart';
 import 'package:app/app/core/lifecycle/app_foreground_provider.dart';
+import 'package:app/app/core/purchases/report/purchase_report_progress.dart';
+import 'package:app/app/core/purchases/report/purchase_reporter_provider.dart';
 import 'package:app/app/core/purchases/subscription/purchases_account_provider.dart';
 import 'package:app/app/core/purchases/subscription/purchases_account_state.dart';
 import 'package:app/app/core/purchases/subscription/subscription_status.dart';
+import 'package:app/app/core/router/app_router.dart';
 import 'package:app/app/core/sharing/text_sharer_provider.dart';
 import 'package:app/app/core/sync/sync_core.dart';
 import 'package:app/app/features/shopping_list/widgets/sharing/invite/invite_sheet.dart';
@@ -17,9 +22,12 @@ import 'package:hooks_riverpod/misc.dart' show Override;
 import 'package:material_ui/material_ui.dart';
 import 'package:qr/qr.dart';
 
+import '../../../../../../helpers/account_statuses.dart';
+import '../../../../../../helpers/page_stack.dart';
 import '../../../../../../helpers/reduced_motion.dart';
 import '../../../../../../helpers/shopping_list/invitations.dart';
 import '../../../../../../helpers/shopping_list/shopping_list_tab.dart';
+import '../../../../credits/widgets/subscription/subscription_test_setup.dart';
 import '../../../data/lists/drift_shopping_list_repository_test.dart'
     show listBlock;
 
@@ -27,6 +35,7 @@ void main() {
   const invitationsPath = '/v1/scopes/list/invitations';
   final translations = AppLocale.de.buildSync();
   final texts = translations.shoppingList.sharing.invite;
+  final restriction = translations.accountRestriction;
   final code = find.byType(RingedQrCode);
   late FakeInvitationServer server;
   late List<(String, Rect?)> sharedTexts;
@@ -292,6 +301,167 @@ void main() {
     await settleJoining(tester);
     expect(server.invitationEnds, isEmpty);
     expect(find.text(validFor(30)), findsNothing);
+  });
+
+  group('an account that may not share', () {
+    Future<void> storeStatus(
+      WidgetTester tester,
+      ProviderContainer container,
+      AccountStatus status,
+    ) async {
+      await storeAccountStatus(tester, container, status, settle: false);
+      await settleJoining(tester);
+    }
+
+    Future<void> expectWayToCredits(
+      WidgetTester tester,
+      ProviderContainer container,
+      String label,
+    ) async {
+      await scrollToAndTapText(tester, label);
+      expect(find.byType(InviteSheet), findsNothing);
+      expect(pageStackOf(container), [HomeRoute.name, CreditsRoute.name]);
+    }
+
+    testWidgets('sees why, revokes an open invitation and finds the way to '
+        'the subscription, without a request to create one', (tester) async {
+      final container = await openTab(tester);
+      await storeStatus(tester, container, onlyWritingStatus);
+      server.invitationEnds['older'] = server.clock.now().add(
+        const Duration(minutes: 30),
+      );
+
+      await openSheet(tester);
+
+      expect(find.text(texts.errors.mayNotShare.title), findsOneWidget);
+      expect(find.text(restriction.messages.general), findsOneWidget);
+      expect(find.text(validFor(30)), findsOneWidget);
+      expect(find.text(texts.create), findsNothing);
+      expect(find.text(texts.sendLink), findsNothing);
+      await tester.tap(find.byTooltip(texts.open.revoke));
+      await settleJoining(tester);
+      expect(server.invitationEnds, isEmpty);
+      expect(find.text(validFor(30)), findsNothing);
+      expect(server.countOf(invitationsPath), 0);
+      await expectWayToCredits(tester, container, restriction.toSubscription);
+    });
+
+    testWidgets('loses the code and the link at once, sees the text of the '
+        'current status, and gets only a button once it may share again', (
+      tester,
+    ) async {
+      final container = await openTab(tester);
+      await openSheet(tester);
+      expect(code, findsOneWidget);
+
+      await storeStatus(tester, container, onlyWritingStatus);
+
+      expect(code, findsNothing);
+      expect(find.text(texts.sendLink), findsNothing);
+      expect(find.text(restriction.messages.general), findsOneWidget);
+      expect(find.text(validFor(60)), findsOneWidget);
+
+      await storeStatus(tester, container, refundLockedStatus);
+      expect(find.text(restriction.messages.general), findsNothing);
+      expect(find.text(restriction.messages.refundLocked), findsOneWidget);
+
+      await storeStatus(tester, container, creditsStatus);
+      expect(find.text(texts.errors.mayNotShare.title), findsNothing);
+      expect(code, findsNothing);
+      expect(find.text(texts.create), findsOneWidget);
+      expect(server.countOf(invitationsPath), 1);
+    });
+
+    testWidgets('finds the way to a purchase that still waits', (tester) async {
+      final container = await openTab(
+        tester,
+        overrides: [
+          purchaseReporterProvider.overrideWith(
+            () => RecordingPurchaseReporter(PurchaseReportProgress.waiting),
+          ),
+        ],
+      );
+      await storeStatus(tester, container, readOnlyStatus);
+
+      await openSheet(tester);
+
+      expect(
+        find.text(restriction.messages.purchaseConfirming),
+        findsOneWidget,
+      );
+      expect(find.text(restriction.toSubscription), findsNothing);
+      await expectWayToCredits(tester, container, restriction.toPurchase);
+    });
+
+    testWidgets('can load the open invitations again after a failure', (
+      tester,
+    ) async {
+      final container = await openTab(tester);
+      await storeStatus(tester, container, onlyWritingStatus);
+      final listInvitations = server.listInvitations;
+      server
+        ..invitationEnds['older'] = server.clock.now().add(
+          const Duration(minutes: 30),
+        )
+        ..listInvitations = (_) async => ResponseBody.fromString('', 503);
+      await openSheet(tester);
+      expect(find.text(texts.errors.load), findsOneWidget);
+      expect(find.text(texts.errors.mayNotShare.title), findsOneWidget);
+
+      server.listInvitations = listInvitations;
+      await scrollToAndTapText(tester, texts.retry);
+
+      expect(find.text(texts.errors.load), findsNothing);
+      expect(find.text(validFor(30)), findsOneWidget);
+    });
+
+    testWidgets('sees the text of the new status after the server has refused '
+        'to share', (tester) async {
+      final container = await openTab(tester);
+      await storeStatus(tester, container, creditsStatus);
+      server.createInvitation = (_) async {
+        server.accountStatus = (
+          scopeId: 'personal',
+          status: refundLockedStatus,
+        );
+        return problem(403, 'account-may-not-share');
+      };
+
+      await openSheet(tester);
+
+      expect(find.text(texts.errors.mayNotShare.title), findsOneWidget);
+      expect(find.text(restriction.messages.refundLocked), findsOneWidget);
+      expect(find.text(texts.errors.mayNotShare.hint), findsNothing);
+      await expectWayToCredits(tester, container, restriction.toSubscription);
+    });
+  });
+
+  testWidgets('a refusal appears although the new status never reaches the '
+      'app, and the sheet goes on', (tester) async {
+    await openTab(
+      tester,
+      overrides: [
+        syncedAccountStatusProvider.overrideWith((ref) => const Stream.empty()),
+      ],
+    );
+    final createInvitation = server.createInvitation;
+    server.createInvitation = (_) async {
+      server.accountStatus = (scopeId: 'personal', status: refundLockedStatus);
+      return problem(403, 'account-may-not-share');
+    };
+    await openSheet(tester);
+    expect(find.text(texts.errors.mayNotShare.title), findsNothing);
+
+    await tester.pump(const Duration(seconds: 5));
+    await settleJoining(tester);
+
+    expect(find.text(texts.errors.mayNotShare.title), findsOneWidget);
+    expect(find.text(texts.errors.mayNotShare.hint), findsOneWidget);
+
+    server.createInvitation = createInvitation;
+    await closeSheet(tester);
+    await openSheet(tester);
+    expect(code, findsOneWidget);
   });
 
   testWidgets('a running subscription in the store does not hide that the '

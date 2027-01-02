@@ -217,4 +217,34 @@ void main() {
       expect(find.text('named page'), findsOneWidget);
     });
   });
+
+  testWidgets('closeAllOverlays closes named and unnamed sheets and dialogs '
+      'above the current page', (tester) async {
+    await _pumpHome(tester);
+    unawaited(
+      _rootNavigator(tester).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => const Scaffold(body: Text('settings')),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _openTaggedSheet(tester);
+    final result = showConfirmationDialog(
+      _homeContext(tester),
+      icon: Symbols.delete_rounded,
+      title: 'Title',
+      message: 'Message',
+      cancelLabel: 'Cancel',
+      confirmLabel: 'Confirm',
+    );
+    await tester.pumpAndSettle();
+
+    closeAllOverlays(_rootNavigator(tester));
+    await tester.pumpAndSettle();
+
+    expect(await result, isFalse);
+    expect(find.text('tagged sheet'), findsNothing);
+    expect(find.text('settings'), findsOneWidget);
+  });
 }

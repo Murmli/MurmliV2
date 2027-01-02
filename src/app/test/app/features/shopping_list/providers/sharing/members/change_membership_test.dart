@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:app/app/core/account_status/account_rights_provider.dart';
+import 'package:app/app/core/account_status/account_status_data_type.dart';
 import 'package:app/app/core/authentication/signed_in_account_provider.dart';
 import 'package:app/app/core/sync/sync_scheduler.dart';
 import 'package:app/app/features/shopping_list/models/sharing/invite/remembered_invitation.dart';
@@ -17,6 +19,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
+import '../../../../../../helpers/account_statuses.dart';
 import '../../../../../../helpers/shopping_list/invitations.dart';
 import '../../../../../core/sync/sync_test_setup.dart';
 import '../../../data/lists/drift_shopping_list_repository_test.dart'
@@ -53,7 +56,11 @@ void main() {
   setUp(() async {
     listsGate = null;
     harness = await SyncTestHarness.start(
-      dataTypes: const [ShoppingListDataType(), ShoppingListItemDataType()],
+      dataTypes: const [
+        AccountStatusDataType(),
+        ShoppingListDataType(),
+        ShoppingListItemDataType(),
+      ],
       overrides: [
         shoppingListsProvider.overrideWith(
           (ref) => ref
@@ -66,7 +73,7 @@ void main() {
         ),
       ],
     );
-    container = harness.container;
+    container = harness.container..listen(accountRightsProvider, (_, _) {});
     final list = listBlock(
       _listId,
       'Wocheneinkauf',
@@ -653,6 +660,70 @@ void main() {
       expect(paths(), hasLength(2));
     });
   }
+
+  group('after the server has refused to hand over the list', () {
+    const change = AcceptOwnershipOffer();
+    late Completer<void> gate;
+
+    setUp(() {
+      gate = Completer();
+      server.acceptOwnershipOffer = (_) async {
+        server
+          ..accountStatus = (
+            scopeId: personalScopeId,
+            status: onlyWritingStatus,
+          )
+          ..syncGate = gate;
+        return problem(403, 'account-may-not-take-over-ownership');
+      };
+    });
+
+    test('one round brings the status that explains it', () async {
+      final dialog = open(change);
+      await confirm(change);
+      expect(dialog.read(), _requesting);
+
+      gate.complete();
+      await settle();
+
+      expect(dialog.read(), const MembershipChangeRestricted());
+      expect(
+        container.read(accountRightsProvider).mayTakeOverOwnership,
+        isFalse,
+      );
+      expect(paths(), [_acceptPath, _syncPath]);
+    });
+
+    test('the refusal is the message at once while the server asks to '
+        'wait', () async {
+      server.acceptOwnershipOffer = (_) async {
+        server.requestedWait = const Duration(minutes: 5);
+        await container.read(syncSchedulerProvider).syncNow();
+        return problem(403, 'account-may-not-take-over-ownership');
+      };
+      final dialog = open(change);
+
+      await confirm(change);
+
+      expect(
+        dialog.read(),
+        const MembershipChangeEnded(MembershipChangeEnd.mayNotTakeOver),
+      );
+      expect(paths(), [_acceptPath, _syncPath]);
+    });
+
+    test('nothing is told any more when the account changes during the '
+        'round', () async {
+      final dialog = open(change);
+      await confirm(change);
+
+      await container.read(signedInAccountProvider.notifier).signOut();
+      gate.complete();
+      await settle();
+
+      expect(dialog.read(), _requesting);
+    });
+  });
 
   group('an answer after the dialog has closed', () {
     late Completer<void> gate;

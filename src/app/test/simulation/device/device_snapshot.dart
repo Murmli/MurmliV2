@@ -9,14 +9,15 @@ import '../notes/note_row.dart';
 /// Table, primary key, row.
 typedef DeviceSnapshot = Map<String, Map<String, Map<String, Object?>>>;
 
-// Left out: sync_commands and sync_notices have checks of their own, the other
-// five belong to the device and never reach another one.
+// Left out: sync_commands and sync_notices have checks of their own, the others
+// belong to the device and never reach another one.
 Set<TableInfo<Table, Object?>> _leftOutTables(AppDatabase database) => {
   database.syncCommands,
   database.syncNotices,
   database.syncStates,
   database.shoppingListItemRecipes,
   database.accountSettingsReconciliations,
+  database.accountSettingsOverrides,
   database.creditSnapshots,
   database.purchaseReports,
 };

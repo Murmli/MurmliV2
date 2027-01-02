@@ -1,4 +1,5 @@
 import '../../database/app_database.dart';
+import '../protocol/sync_response.dart';
 import 'sync_command_kind.dart';
 
 abstract interface class SyncDataType {
@@ -60,6 +61,20 @@ abstract interface class SyncDataType {
 
   /// The label of the scope in notices, such as the name of a list.
   Future<String?> scopeLabel(AppDatabase database, String scopeId);
+}
+
+/// A data type that can take over a rejected command instead of leaving a
+/// notice about it.
+abstract interface class SyncRejectionHandler {
+  /// Runs in the transaction that applies the response, while the command is
+  /// still queued. [fields] are the fields of the command without those a later
+  /// queued command of the record sets. Returns whether the data type took the
+  /// rejection over, no notice is stored then.
+  Future<bool> takeOverRejection(
+    AppDatabase database, {
+    required Map<String, Object?> fields,
+    required SyncRejectionReason reason,
+  });
 }
 
 class SyncLimitExceededException implements Exception {

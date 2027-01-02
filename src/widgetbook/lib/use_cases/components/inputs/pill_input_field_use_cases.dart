@@ -28,6 +28,7 @@ Widget _field(BuildContext context, {String initialText = '', int? maxLength}) {
         initialText: initialText,
         maxLength: maxLength,
         onSubmitted: (_) {},
+        onLockedTap: context.knobs.boolean(label: 'Locked') ? () {} : null,
       ),
     ),
   );

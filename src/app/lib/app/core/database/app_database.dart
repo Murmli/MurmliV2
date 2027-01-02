@@ -21,6 +21,7 @@ part 'app_database.g.dart';
     AccountProfiles,
     AccountSettings,
     AccountSettingsReconciliations,
+    AccountSettingsOverrides,
     ShoppingLists,
     ShoppingListItems,
     ShoppingListItemRecipes,
@@ -34,7 +35,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 13;
+  int get schemaVersion => 14;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -130,6 +131,9 @@ class AppDatabase extends _$AppDatabase {
           await migrator.createTable(schema.accountStatuses);
           await migrator.createTable(schema.purchaseReports);
         }),
+        from13To14: (migrator, schema) => transaction(
+          () => migrator.createTable(schema.accountSettingsOverrides),
+        ),
       ),
     );
     final foreignKeyViolations = await customSelect('PRAGMA foreign_key_check')

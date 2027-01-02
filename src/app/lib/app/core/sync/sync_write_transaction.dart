@@ -15,6 +15,11 @@ abstract interface class SyncWriteTransaction {
   /// `SyncNotReadyException` while the server has not sent that scope.
   String get personalScopeId;
 
+  /// Whether the account may write, also `true` while its status is unknown.
+  bool get mayWrite;
+
+  bool get isAccountStatusKnown;
+
   Future<String> create({
     required SyncDataType dataType,
     required String scopeId,

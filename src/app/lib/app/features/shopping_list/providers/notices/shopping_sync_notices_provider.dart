@@ -2,6 +2,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart'
     show ProviderListenableSelect;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../../../../core/account_status/synced_account_status_provider.dart';
 import '../../../../core/lifecycle/app_foreground_provider.dart';
 import '../../../../core/router/overlay_open_provider.dart';
 import '../../../../core/sync/protocol/sync_response.dart';
@@ -53,8 +54,15 @@ class ShoppingSyncNotices extends _$ShoppingSyncNotices {
       isClockAhead: unappliedChanges.any(
         (notice) => notice.reason == SyncRejectionReason.clockAhead.name,
       ),
+      isRejectedForAccount: unappliedChanges.any(
+        (notice) =>
+            notice.reason == SyncRejectionReason.accountMayNotWrite.name,
+      ),
     );
   }
+
+  Future<bool> accountMayWriteAgain() async =>
+      (await readStoredAccountStatus(ref.container))?.mayWrite ?? false;
 
   /// Hands the pending notices over for showing, so they are not pending
   /// again while they wait for their turn.

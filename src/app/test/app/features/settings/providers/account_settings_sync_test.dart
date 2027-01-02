@@ -1,16 +1,22 @@
+import 'package:app/app/core/account_status/account_status.dart';
+import 'package:app/app/core/account_status/account_status_data_type.dart';
 import 'package:app/app/core/build_mode/debug_build_provider.dart';
 import 'package:app/app/core/crash_reporting/crash_reporting_provider.dart';
+import 'package:app/app/core/database/app_database.dart';
 import 'package:app/app/core/flavor/flavor.dart';
 import 'package:app/app/core/flavor/flavor_provider.dart';
 import 'package:app/app/core/storage/preference_keys.dart';
 import 'package:app/app/core/storage/shared_preferences_provider.dart';
+import 'package:app/app/core/sync/sync_round_outcome.dart';
 import 'package:app/app/features/settings/app_language.dart';
+import 'package:app/app/features/settings/providers/account_settings_repository.dart';
 import 'package:app/app/features/settings/providers/account_settings_sync_provider.dart';
 import 'package:app/app/features/settings/providers/app_language_provider.dart';
 import 'package:app/app/features/settings/sync/account_settings_data_type.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../../helpers/account_statuses.dart';
 import '../../../core/sync/sync_test_setup.dart';
 import 'account_settings_test_setup.dart';
 
@@ -22,10 +28,12 @@ void main() {
   Future<void> startDevice({
     AppLanguage language = AppLanguage.system,
     bool? sendsErrorReports,
+    AppDatabase? database,
   }) async {
     await LocaleSettings.setLocale(AppLocale.de);
     harness = await SyncTestHarness.start(
-      dataTypes: const [AccountSettingsDataType()],
+      dataTypes: const [AccountSettingsDataType(), AccountStatusDataType()],
+      database: database,
       storedPreferences: {
         PreferenceKeys.appLanguage: language.name,
         PreferenceKeys.crashReportingEnabled: ?sendsErrorReports,
@@ -36,7 +44,7 @@ void main() {
       ],
     );
     await harness.container.read(crashReportingProvider.notifier).start();
-    harness.container.read(accountSettingsSyncProvider);
+    harness.container.listen(accountSettingsSyncProvider, (_, _) {});
   }
 
   AccountSettingsSync sync() =>
@@ -52,10 +60,73 @@ void main() {
       .read(sharedPreferencesProvider)
       .getBool(PreferenceKeys.crashReportingEnabled);
 
-  Future<void> completeFirstRoundWith(Map<String, Object?>? record) async {
-    await harness.completeFirstRound(records: [?record]);
+  /// Starts the app again on the same database. The preferences hold the
+  /// current values of the device unless others are given.
+  Future<void> restartDevice({
+    AppLanguage? language,
+    bool? sendsErrorReports,
+  }) async {
+    await pumpEventQueue();
+    final previous = harness;
+    final storedLanguage = language ?? deviceLanguage();
+    final storedChoice = sendsErrorReports ?? storedErrorReportsChoice();
+    previous.container.dispose();
+    await startDevice(
+      language: storedLanguage,
+      sendsErrorReports: storedChoice,
+      database: previous.database,
+    );
     await pumpEventQueue();
   }
+
+  Future<void> completeFirstRoundWith(
+    Map<String, Object?>? record, {
+    AccountStatus? status,
+  }) async {
+    await harness.completeFirstRound(
+      records: [?record, if (status != null) accountStatusRecord(status)],
+    );
+    await pumpEventQueue();
+  }
+
+  /// Runs a round that answers every sent command with [commandStatus].
+  Future<void> syncWith({
+    AccountStatus? status,
+    Map<String, Object?>? settings,
+    String commandStatus = 'applied',
+    String? reason,
+  }) async {
+    harness.server.answer(
+      (requestBody) => harness.response(
+        token: 'next-token',
+        results: [
+          for (final commandId in sentCommandIds(requestBody))
+            commandResult(commandId, commandStatus, reason: reason),
+        ],
+        scopes: [
+          scopeBlock(
+            personalScopeId,
+            records: [
+              ?settings,
+              if (status != null) accountStatusRecord(status),
+            ],
+          ),
+        ],
+      ),
+    );
+    expect(await harness.core.runRound(), isA<SyncRoundCompleted>());
+    await pumpEventQueue();
+  }
+
+  Future<void> rejectSentCommands({
+    AccountStatus? status,
+    Map<String, Object?>? settings,
+  }) => syncWith(
+    status: status,
+    settings: settings,
+    commandStatus: 'rejected',
+    reason: 'accountMayNotWrite',
+  );
 
   Future<void> receiveFromServer(
     Map<String, Object?> record, {
@@ -286,5 +357,418 @@ void main() {
         {'language': 'german'},
       ],
     ]);
+  });
+
+  group('without the right to write', () {
+    final accountWithErrorReportsOn = accountSettingsRecord(
+      language: 'english',
+      sendErrorReports: true,
+    );
+
+    test('error reports switched off stay off after a round and a restart '
+        'without a command or a notice', () async {
+      await startDevice();
+      await completeFirstRoundWith(
+        accountWithErrorReportsOn,
+        status: readOnlyStatus,
+      );
+
+      await sync().setSendErrorReports(false);
+      await syncWith(
+        settings: accountWithErrorReportsOn,
+        status: readOnlyStatus,
+      );
+      expect(deviceSendsErrorReports(), isFalse);
+      await restartDevice();
+
+      expect(deviceSendsErrorReports(), isFalse);
+      expect(harness.crashReporter.calls, isNot(contains(startsWith('start'))));
+      expect(await queuedCommands(harness), isEmpty);
+      expect(await harness.core.watchNotices().first, isEmpty);
+    });
+
+    test('a changed language stays after a round', () async {
+      await startDevice();
+      await completeFirstRoundWith(
+        accountWithErrorReportsOn,
+        status: readOnlyStatus,
+      );
+
+      await sync().setLanguage(AppLanguage.german);
+      await syncWith(
+        settings: accountWithErrorReportsOn,
+        status: readOnlyStatus,
+      );
+
+      expect(deviceLanguage(), AppLanguage.german);
+      expect(await queuedCommands(harness), isEmpty);
+    });
+
+    test('changes that did not reach the preferences before the app ended '
+        'apply after the restart', () async {
+      await startDevice();
+      await completeFirstRoundWith(
+        accountWithErrorReportsOn,
+        status: readOnlyStatus,
+      );
+      await sync().setLanguage(AppLanguage.german);
+      await sync().setSendErrorReports(false);
+
+      await restartDevice(
+        language: AppLanguage.english,
+        sendsErrorReports: true,
+      );
+
+      expect(deviceLanguage(), AppLanguage.german);
+      expect(deviceSendsErrorReports(), isFalse);
+    });
+
+    test('a setting changed here keeps its value while the other follows the '
+        'account', () async {
+      await startDevice();
+      await completeFirstRoundWith(
+        accountWithErrorReportsOn,
+        status: readOnlyStatus,
+      );
+
+      await sync().setSendErrorReports(false);
+      await syncWith(
+        settings: accountSettingsRecord(
+          language: 'german',
+          sendErrorReports: true,
+        ),
+      );
+
+      expect(deviceLanguage(), AppLanguage.german);
+      expect(deviceSendsErrorReports(), isFalse);
+    });
+
+    test('a device with error reports off keeps them off when it signs in to '
+        'an account with them on', () async {
+      await startDevice(sendsErrorReports: false);
+
+      await completeFirstRoundWith(
+        accountWithErrorReportsOn,
+        status: readOnlyStatus,
+      );
+
+      expect(deviceSendsErrorReports(), isFalse);
+      expect(harness.crashReporter.calls, isNot(contains(startsWith('start'))));
+      expect(await queuedCommands(harness), isEmpty);
+      await syncWith(
+        settings: accountWithErrorReportsOn,
+        status: readOnlyStatus,
+      );
+      expect(deviceSendsErrorReports(), isFalse);
+    });
+
+    test('a device that took off from the account at the sign-in does not '
+        'switch off what another device switches on later', () async {
+      await startDevice(sendsErrorReports: true);
+      await completeFirstRoundWith(
+        accountSettingsRecord(language: 'english', sendErrorReports: false),
+        status: readOnlyStatus,
+      );
+      expect(deviceSendsErrorReports(), isFalse);
+
+      await syncWith(
+        settings: accountWithErrorReportsOn,
+        status: creditsStatus,
+      );
+
+      expect(deviceSendsErrorReports(), isTrue);
+      expect(await queuedCommands(harness), isEmpty);
+    });
+  });
+
+  group('a change rejected because the account may not write', () {
+    test('keeps error reports off without starting the reporter and without '
+        'a notice', () async {
+      await startDevice();
+      await completeFirstRoundWith(
+        accountSettingsRecord(language: 'english', sendErrorReports: true),
+        status: creditsStatus,
+      );
+      await sync().setSendErrorReports(false);
+
+      await rejectSentCommands(
+        settings: accountSettingsRecord(
+          language: 'english',
+          sendErrorReports: true,
+        ),
+        status: readOnlyStatus,
+      );
+
+      expect(deviceSendsErrorReports(), isFalse);
+      expect(harness.crashReporter.calls.last, 'stop');
+      expect(await queuedCommands(harness), isEmpty);
+      expect(await harness.core.watchNotices().first, isEmpty);
+    });
+
+    test('keeps error reports off while the status is unknown and queues '
+        'nothing again', () async {
+      await startDevice(sendsErrorReports: false);
+      await completeFirstRoundWith(
+        accountSettingsRecord(language: 'english', sendErrorReports: true),
+      );
+
+      await rejectSentCommands(
+        settings: accountSettingsRecord(
+          language: 'english',
+          sendErrorReports: true,
+        ),
+      );
+
+      expect(deviceSendsErrorReports(), isFalse);
+      expect(await queuedCommands(harness), isEmpty);
+    });
+
+    test('does not replace a later choice made without the right', () async {
+      await startDevice();
+      await completeFirstRoundWith(
+        accountSettingsRecord(language: 'english', sendErrorReports: false),
+        status: creditsStatus,
+      );
+      await sync().setSendErrorReports(true);
+      await syncWith(status: readOnlyStatus, commandStatus: 'failed');
+      await sync().setSendErrorReports(false);
+
+      await rejectSentCommands(
+        settings: accountSettingsRecord(
+          language: 'english',
+          sendErrorReports: false,
+        ),
+        status: readOnlyStatus,
+      );
+
+      expect(deviceSendsErrorReports(), isFalse);
+    });
+
+    for (final lastChoice in [false, true]) {
+      test('keeps the later of two rejected choices, error reports '
+          '${lastChoice ? 'on' : 'off'}', () async {
+        final account = accountSettingsRecord(
+          language: 'english',
+          sendErrorReports: lastChoice,
+        );
+        await startDevice();
+        await completeFirstRoundWith(account, status: creditsStatus);
+        await sync().setSendErrorReports(!lastChoice);
+        await sync().setSendErrorReports(lastChoice);
+        expect(await queuedCommands(harness), hasLength(2));
+
+        await rejectSentCommands(
+          settings: accountSettingsRecord(
+            language: 'english',
+            sendErrorReports: !lastChoice,
+          ),
+          status: readOnlyStatus,
+        );
+
+        expect(deviceSendsErrorReports(), lastChoice);
+      });
+    }
+
+    test('does not replace a choice made while the request was '
+        'running', () async {
+      await startDevice();
+      await completeFirstRoundWith(
+        accountSettingsRecord(language: 'english', sendErrorReports: false),
+        status: creditsStatus,
+      );
+      await sync().setSendErrorReports(true);
+      final held = harness.server.answerAfterRelease(
+        (requestBody) => harness.response(
+          token: 'next-token',
+          results: [
+            for (final commandId in sentCommandIds(requestBody))
+              commandResult(
+                commandId,
+                'rejected',
+                reason: 'accountMayNotWrite',
+              ),
+          ],
+          scopes: [
+            scopeBlock(
+              personalScopeId,
+              records: [
+                accountSettingsRecord(
+                  language: 'english',
+                  sendErrorReports: true,
+                ),
+                accountStatusRecord(readOnlyStatus),
+              ],
+            ),
+          ],
+        ),
+      );
+      final round = harness.core.runRound();
+      await held.arrived;
+      await sync().setSendErrorReports(false);
+      held.release();
+      await round;
+      await pumpEventQueue();
+      expect(deviceSendsErrorReports(), isFalse);
+
+      await rejectSentCommands(
+        settings: accountSettingsRecord(
+          language: 'english',
+          sendErrorReports: true,
+        ),
+        status: readOnlyStatus,
+      );
+
+      expect(deviceSendsErrorReports(), isFalse);
+      expect(await queuedCommands(harness), isEmpty);
+    });
+
+    test('goes into the account at once when the same response brings the '
+        'right back', () async {
+      await startDevice();
+      await completeFirstRoundWith(
+        accountSettingsRecord(language: 'english', sendErrorReports: true),
+        status: creditsStatus,
+      );
+      await sync().setSendErrorReports(false);
+
+      await rejectSentCommands(
+        settings: accountSettingsRecord(
+          language: 'english',
+          sendErrorReports: true,
+        ),
+        status: creditsStatus,
+      );
+
+      expect(deviceSendsErrorReports(), isFalse);
+      expect(await queuedCommands(harness), [
+        [
+          'setFields',
+          {'sendErrorReports': false},
+        ],
+      ]);
+    });
+  });
+
+  test('a change rejected for another reason returns to the account and '
+      'leaves a notice', () async {
+    await startDevice();
+    await completeFirstRoundWith(
+      accountSettingsRecord(language: 'english', sendErrorReports: true),
+    );
+    await sync().setLanguage(AppLanguage.german);
+
+    await syncWith(
+      settings: accountSettingsRecord(
+        language: 'english',
+        sendErrorReports: true,
+      ),
+      commandStatus: 'rejected',
+      reason: 'tooOld',
+    );
+
+    expect(deviceLanguage(), AppLanguage.english);
+    expect(
+      [
+        for (final notice in await harness.core.watchNotices().first)
+          notice.reason,
+      ],
+      ['tooOld'],
+    );
+  });
+
+  group('once the account may write again', () {
+    test('a language changed without the right goes into the account and the '
+        'device follows the account from then on', () async {
+      await startDevice();
+      await completeFirstRoundWith(
+        accountSettingsRecord(language: 'english', sendErrorReports: true),
+        status: readOnlyStatus,
+      );
+      await sync().setLanguage(AppLanguage.german);
+
+      await syncWith(status: creditsStatus);
+
+      expect(deviceLanguage(), AppLanguage.german);
+      expect(await queuedCommands(harness), [
+        [
+          'setFields',
+          {'language': 'german'},
+        ],
+      ]);
+      await syncWith(
+        settings: accountSettingsRecord(
+          language: 'english',
+          sendErrorReports: true,
+        ),
+      );
+      expect(deviceLanguage(), AppLanguage.english);
+      expect(await queuedCommands(harness), isEmpty);
+    });
+
+    test('the refresh after the transfer settles', () async {
+      await startDevice();
+      await completeFirstRoundWith(
+        accountSettingsRecord(language: 'english', sendErrorReports: true),
+        status: readOnlyStatus,
+      );
+      await sync().setSendErrorReports(false);
+      await syncWith(status: creditsStatus);
+      var changes = 0;
+      final subscription = harness.container
+          .read(accountSettingsRepositoryProvider)
+          .watchChanges()
+          .listen((_) => changes++);
+      addTearDown(subscription.cancel);
+
+      await pumpEventQueue();
+
+      expect(changes, 0);
+    });
+
+    for (final (description, accountValue, phoneSyncsFirst) in [
+      ('the phone syncs first and the account has them on', true, true),
+      ('the tablet syncs first and the account has them on', true, false),
+      ('the phone syncs first and the account has no value', null, true),
+      ('the tablet syncs first and the account has no value', null, false),
+    ]) {
+      test('error reports switched off on a phone and on on a tablet end up '
+          'off on both when $description', () async {
+        var account = accountValue;
+        Map<String, Object?> accountRecord() => accountSettingsRecord(
+          language: 'english',
+          sendErrorReports: account,
+        );
+
+        Future<SyncTestHarness> startWithChoice({required bool choice}) async {
+          await startDevice();
+          await completeFirstRoundWith(accountRecord(), status: readOnlyStatus);
+          await sync().setSendErrorReports(choice);
+          return harness;
+        }
+
+        Future<void> syncDevice(SyncTestHarness device) async {
+          harness = device;
+          await syncWith(settings: accountRecord(), status: creditsStatus);
+          for (final [_, fields] in await queuedCommands(harness)) {
+            account =
+                (fields! as Map<String, Object?>)['sendErrorReports']! as bool;
+          }
+          await syncWith(settings: accountRecord());
+        }
+
+        final phone = await startWithChoice(choice: false);
+        final tablet = await startWithChoice(choice: true);
+        final order = phoneSyncsFirst ? [phone, tablet] : [tablet, phone];
+        for (final device in [...order, ...order]) {
+          await syncDevice(device);
+        }
+
+        expect(account, isFalse);
+        for (final device in order) {
+          harness = device;
+          expect(deviceSendsErrorReports(), isFalse);
+        }
+      });
+    }
   });
 }

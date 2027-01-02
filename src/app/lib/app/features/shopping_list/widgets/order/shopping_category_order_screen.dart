@@ -8,6 +8,8 @@ import '../../../../../i18n/strings.g.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/router/app_router_provider.dart';
 import '../../../../ui_kit/components/navigation/subpage_scaffold.dart';
+import '../../../credits/models/restriction/restricted_action.dart';
+import '../../../credits/widgets/restriction/show_account_restriction.dart';
 import '../../models/writing/shopping_write_result.dart';
 import '../../providers/categories/shopping_category_order_actions_provider.dart';
 import '../../providers/categories/shopping_category_order_provider.dart';
@@ -47,6 +49,7 @@ class ShoppingCategoryOrderScreen extends ConsumerWidget {
       onOrderChanged: (categories) => report(actions.change(categories)),
       onResetOrder: () => report(actions.reset()),
       onBack: leave,
+      ensureMayChange: () => ensureAccountMay(ref, RestrictedAction.write),
     );
   }
 }

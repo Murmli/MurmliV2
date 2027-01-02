@@ -78,6 +78,24 @@ class SyncLocalData {
     database.syncCommands,
   )..where((command) => command.id.equals(commandId))).getSingleOrNull();
 
+  /// The fields of [command] without those a later queued command of the same
+  /// record sets.
+  Future<Map<String, Object?>> fieldsNotSetLater(SyncCommand command) async {
+    final laterCommands =
+        await (database.select(database.syncCommands)..where(
+              (other) =>
+                  other.dataType.equals(command.dataType) &
+                  other.recordId.equals(command.recordId) &
+                  other.sequence.isBiggerThanValue(command.sequence),
+            ))
+            .get();
+    final fields = {...?decodeCommandFields(command)};
+    for (final laterCommand in laterCommands) {
+      decodeCommandFields(laterCommand)?.keys.forEach(fields.remove);
+    }
+    return fields;
+  }
+
   Future<bool> deleteCommand(String commandId) async {
     final deletedRows = await (database.delete(
       database.syncCommands,

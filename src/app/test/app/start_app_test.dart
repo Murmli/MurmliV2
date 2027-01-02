@@ -1,3 +1,4 @@
+import 'package:app/app/core/account_status/account_rights_provider.dart';
 import 'package:app/app/core/authentication/signed_in_account_provider.dart';
 import 'package:app/app/core/database/app_database.dart';
 import 'package:app/app/core/purchases/report/purchase_report_progress.dart';
@@ -150,6 +151,7 @@ void main() {
     final started = startApp(container);
     await settleJoining(tester);
     await started;
+    await settleJoining(tester);
 
     expect(
       container.read(purchaseReporterProvider),
@@ -159,5 +161,31 @@ void main() {
       requests,
       containsAllInOrder(['POST /v1/users/me/purchases', 'GET /v1/credits']),
     );
+  });
+
+  testWidgets('the rights of the account are known from the app start on '
+      'without any widget that shows them', (tester) async {
+    final container = createContainer(
+      await createPreferences({PreferenceKeys.installed: true}),
+      clock: Clock(tester.binding.clock.now),
+      secureStorage: storedSession(shoppingListTestAccount.id),
+      incomingLinks: const Stream.empty(),
+      overrides: [inBackground],
+    );
+    final server = FakeInvitationServer()
+      ..scopes = [
+        scopeBlock(
+          personalScopeId,
+          fullState: true,
+          records: [accountStatusRecord(readOnlyStatus)],
+        ),
+      ];
+    recordAuthenticationRequests(container, respondFromApi: server.respond);
+    await completeFirstSync(tester, container, shoppingListTestAccount);
+    final started = startApp(container);
+    await settleJoining(tester);
+    await started;
+
+    expect(container.read(accountRightsProvider).mayWrite, isFalse);
   });
 }

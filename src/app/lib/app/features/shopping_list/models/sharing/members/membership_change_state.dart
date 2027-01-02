@@ -65,6 +65,13 @@ final class MembershipChangeDone extends MembershipChangeState
   const MembershipChangeDone();
 }
 
+/// The account may not do it, and its status tells why.
+@MappableClass()
+final class MembershipChangeRestricted extends MembershipChangeState
+    with MembershipChangeRestrictedMappable {
+  const MembershipChangeRestricted();
+}
+
 /// Trying again makes no sense, and the person has to know why.
 @MappableClass()
 final class MembershipChangeEnded extends MembershipChangeState

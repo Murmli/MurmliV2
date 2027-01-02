@@ -13,8 +13,9 @@ import '../../../support/credits/sample_credits.dart';
 Widget _page(
   BuildContext context,
   CreditsState state,
-  CreditHistoryState history,
-) => CreditsView(
+  CreditHistoryState history, {
+  bool isRefundLocked = false,
+}) => CreditsView(
   subscriptionCard: SubscriptionCard(
     state: sampleRunningSubscription,
     onSubscribe: () {},
@@ -26,6 +27,7 @@ Widget _page(
     time: DateTime(2026, 5, 12, 14, 3),
   ),
   history: history,
+  isRefundLocked: isRefundLocked,
   onBack: () {},
   onRefresh: () async {},
   onLoadOlderBookings: () {},
@@ -65,6 +67,18 @@ Widget familyCreditsView(BuildContext context) => _page(
 )
 Widget noCreditsView(BuildContext context) =>
     _page(context, sampleCredits(balance: 0), sampleCreditHistory());
+
+@widgetbook.UseCase(
+  name: 'Locked after a refund',
+  type: CreditsView,
+  path: '[Features]/Credits',
+)
+Widget refundLockedCreditsView(BuildContext context) => _page(
+  context,
+  sampleCredits(balance: 0),
+  sampleCreditHistory(),
+  isRefundLocked: true,
+);
 
 @widgetbook.UseCase(
   name: 'Outdated',

@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../helpers/account_statuses.dart';
 import '../../../../helpers/authentication.dart';
 import '../../../../helpers/lifecycle.dart';
 import '../../../../helpers/pump/pump_app.dart';
@@ -112,6 +113,24 @@ void main() {
     expect(find.text('+7'), findsNothing);
     expect(creditRequestCount, 2);
     expect(requestedCursors, [null, null]);
+  });
+
+  testWidgets('a lock that arrives while the page is open replaces the reason '
+      'for unprocessed entries and keeps the bookings', (tester) async {
+    balance = 0;
+    final container = await openPage(tester);
+    expect(find.text(texts.notCovered.title), findsOneWidget);
+    expect(find.text(texts.refundLocked.title), findsNothing);
+
+    await storeAccountStatus(tester, container, refundLockedStatus);
+    expect(find.text(texts.refundLocked.title), findsOneWidget);
+    expect(find.text(texts.notCovered.title), findsNothing);
+    await tester.scrollUntilVisible(
+      find.text('+7'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.text(texts.refundLocked.history), findsOneWidget);
   });
 
   testWidgets('opening the page again fetches the credits and the history '

@@ -7,12 +7,14 @@ import '../../../../../i18n/strings.g.dart';
 import '../../../../core/router/overlay_open_provider.dart';
 import '../../../../ui_kit/components/dialogs/message_dialog.dart';
 import '../../../../ui_kit/foundations/app_symbols.dart';
+import '../../../credits/models/restriction/restricted_action.dart';
+import '../../../credits/widgets/restriction/show_account_restriction.dart';
 import '../../models/notices/pending_sync_notices.dart';
 import '../../providers/notices/shopping_sync_notices_provider.dart';
 import '../../views/lists/shopping_list_name.dart';
 import 'snack_bar_action_duration.dart';
 
-const _clockNoticeDuration = Duration(seconds: 10);
+const _explainedNoticeDuration = Duration(seconds: 10);
 
 /// Shows the notices of the sync as snack bars. They queue behind the visible
 /// one, which may still offer an undo, and are dismissed only once visible and
@@ -31,15 +33,21 @@ class ShoppingSyncNoticeListener extends ConsumerWidget {
       // The provider may notify during a build, which cannot show snack bars.
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (context.mounted) {
-          _showNotices(context, ref);
+          unawaited(_showNotices(context, ref));
         }
       });
     });
     return child;
   }
 
-  void _showNotices(BuildContext context, WidgetRef ref) {
+  Future<void> _showNotices(BuildContext context, WidgetRef ref) async {
     final notices = ref.read(shoppingSyncNoticesProvider.notifier);
+    final mayWriteAgain =
+        ref.read(shoppingSyncNoticesProvider).isRejectedForAccount &&
+        await notices.accountMayWriteAgain();
+    if (!context.mounted) {
+      return;
+    }
     final messenger = ScaffoldMessenger.of(context);
     // Outlives this widget, unlike its ref.
     final container = ProviderScope.containerOf(context, listen: false);
@@ -60,6 +68,8 @@ class ShoppingSyncNoticeListener extends ConsumerWidget {
       };
     }
 
+    // After the await: nothing is pending anymore if a sheet has opened or the
+    // app has left the foreground meanwhile.
     final pending = notices.take();
     if (pending.removedListNames.isNotEmpty) {
       messenger.showSnackBar(
@@ -76,27 +86,38 @@ class ShoppingSyncNoticeListener extends ConsumerWidget {
     }
     final translations = context.t.shoppingList.unappliedChanges;
     final onVisible = settleOnce(pending.unappliedChangeNoticeIds);
+    final (message, explain) = switch (pending) {
+      PendingSyncNotices(isRejectedForAccount: true) when !mayWriteAgain => (
+        translations.accountMayNotWrite,
+        () => showAccountRestriction(container, RestrictedAction.write),
+      ),
+      PendingSyncNotices(isClockAhead: true) => (
+        translations.clockAhead,
+        () => _showClockDialog(context),
+      ),
+      _ => (translations.general, null),
+    };
     messenger.showSnackBar(
-      pending.isClockAhead
-          ? SnackBar(
+      explain == null
+          ? SnackBar(content: Text(message), onVisible: onVisible)
+          : SnackBar(
               duration: snackBarActionDuration(
                 ref,
                 messenger,
-                base: _clockNoticeDuration,
+                base: _explainedNoticeDuration,
               ),
               persist: false,
-              content: Text(translations.clockAhead),
+              content: Text(message),
               action: SnackBarAction(
                 label: translations.more,
                 onPressed: () {
                   if (context.mounted) {
-                    unawaited(_showClockDialog(context));
+                    unawaited(explain());
                   }
                 },
               ),
               onVisible: onVisible,
-            )
-          : SnackBar(content: Text(translations.general), onVisible: onVisible),
+            ),
     );
   }
 }

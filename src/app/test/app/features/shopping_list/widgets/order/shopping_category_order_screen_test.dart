@@ -17,6 +17,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:hooks_riverpod/misc.dart' show Override;
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../../helpers/account_statuses.dart';
 import '../../../../../helpers/shopping_list/shopping_list_tab.dart';
 
 void main() {
@@ -121,6 +122,30 @@ void main() {
       expect(await lastQueuedOrder(tester, container), isEmpty);
       expect(shownOrder(tester), MarketCategory.values);
     });
+
+    for (final (name, attempt) in [
+      ('moving a category', find.byTooltip('„Verschiedenes“ nach unten')),
+      ('restoring the default', find.text(categoryOrder.restoreDefault)),
+    ]) {
+      testWidgets('$name without the right to write opens only the hint and '
+          'keeps the order', (tester) async {
+        final container = await openSortPage(tester, storedOrder: reversed);
+        await storeAccountStatus(tester, container, readOnlyStatus);
+
+        await tester.tap(attempt);
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text(AppLocale.de.buildSync().accountRestriction.titles.write),
+          findsOneWidget,
+        );
+        expect(find.text(categoryOrder.resetDialog.title), findsNothing);
+        expect(shownOrder(tester), reversed);
+        expect(await lastQueuedOrder(tester, container), [
+          for (final category in reversed) category.key,
+        ]);
+      });
+    }
 
     testWidgets('the back button returns to the list', (tester) async {
       await openSortPage(tester);

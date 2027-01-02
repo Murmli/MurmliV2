@@ -22,6 +22,7 @@ import '../../../../../helpers/pump/pump_view.dart';
 void main() {
   final sharing = AppLocale.de.buildSync().shoppingList.sharing;
   final invite = sharing.invite;
+  final restriction = AppLocale.de.buildSync().accountRestriction;
   final members = sharing.members;
   final now = DateTime.utc(2026);
 
@@ -146,17 +147,24 @@ void main() {
         );
       });
 
-      for (final failure in const [
-        null,
-        InviteFailure(InviteStep.create, InviteFailureReason.mayNotShare),
+      for (final (scenario, failure, isRestricted) in const [
+        ('a shown one', null, false),
+        (
+          'a refusal',
+          InviteFailure(InviteStep.create, InviteFailureReason.mayNotShare),
+          false,
+        ),
+        ('the way to a purchase', null, true),
       ]) {
-        testWidgets('the open invitations are complete with failure '
-            '${failure?.reason.name}', (tester) async {
+        testWidgets('the open invitations are complete with $scenario', (
+          tester,
+        ) async {
+          final isShown = failure == null && !isRestricted;
           await showSheet(
             tester,
             InviteView(
               state: InviteOpened(
-                shownInvitationId: failure == null ? 'shown' : null,
+                shownInvitationId: isShown ? 'shown' : null,
                 openInvitations: [
                   OpenInvitation(
                     invitationId: 'shown',
@@ -165,6 +173,13 @@ void main() {
                 ],
                 failure: failure,
               ),
+              restriction: isRestricted
+                  ? (
+                      message: restriction.messages.purchaseConfirming,
+                      actionLabel: restriction.toPurchase,
+                      onAction: () {},
+                    )
+                  : null,
               qrCode: QrCodeMatrix(moduleCount: 21, isDark: (_, _) => true),
               fullValidity: const Duration(hours: 1),
               now: now,
@@ -178,12 +193,17 @@ void main() {
 
           expectCompleteTexts(tester, [
             invite.validFor(duration: invite.duration.minutes(n: 60)),
-            if (failure == null) ...[
+            if (isShown) ...[
               invite.open.shown,
               invite.sendLink,
             ] else ...[
               invite.open.other,
-              invite.errors.mayNotShare.hint,
+              invite.errors.mayNotShare.title,
+            ],
+            if (failure != null) invite.errors.mayNotShare.hint,
+            if (isRestricted) ...[
+              restriction.messages.purchaseConfirming,
+              restriction.toPurchase,
             ],
           ]);
         });

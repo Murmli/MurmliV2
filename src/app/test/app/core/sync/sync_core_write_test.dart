@@ -1,7 +1,10 @@
+import 'package:app/app/core/account_status/account_status.dart';
+import 'package:app/app/core/account_status/account_status_data_type.dart';
 import 'package:app/app/core/sync/data_types/sync_data_type.dart';
 import 'package:app/app/core/sync/sync_core.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../helpers/account_statuses.dart';
 import 'sync_test_setup.dart';
 import 'test_data_types.dart';
 
@@ -204,6 +207,168 @@ void main() {
         expect(await harness.core.pendingCommandCount(), 0);
       },
     );
+  });
+
+  group('write without the right to write', () {
+    setUp(() async {
+      harness = await SyncTestHarness.start(
+        dataTypes: const [...testDataTypes, AccountStatusDataType()],
+      );
+    });
+
+    Future<void> completeFirstRound({AccountStatus? status}) =>
+        harness.completeFirstRound(
+          records: [
+            serverRecord(testNote, 'server-note', 'original'),
+            if (status != null) accountStatusRecord(status),
+          ],
+          scopes: [
+            scopeBlock(
+              'board',
+              kind: 'testBoard',
+              fullState: true,
+              records: [
+                serverRecord(testBoard, 'board', 'Board'),
+                serverRecord(testCard, 'card', 'Card'),
+              ],
+            ),
+          ],
+        );
+
+    Future<void> receiveStatus(AccountStatus status) async {
+      harness.server.answer(
+        (_) => harness.response(
+          token: 'status-token',
+          scopes: [
+            scopeBlock(personalScopeId, records: [accountStatusRecord(status)]),
+          ],
+        ),
+      );
+      expect(await harness.core.runRound(), roundOutcome);
+    }
+
+    final forbiddenWrites = <String, Future<void> Function()>{
+      'create of a record': () => harness.create(testNote, 'note-a', 'a'),
+      'change of a record': () =>
+          harness.setField(testNote, 'server-note', 'changed'),
+      'delete of a record': () => harness.delete(testNote, 'server-note'),
+      'create of a root record': () =>
+          harness.create(testBoard, 'board-b', 'B', scopeId: 'board-b'),
+      'change of a root record': () =>
+          harness.setField(testBoard, 'board', 'changed', scopeId: 'board'),
+      'delete of a record in a shared scope': () =>
+          harness.delete(testCard, 'card', scopeId: 'board'),
+    };
+    for (final MapEntry(key: description, value: forbiddenWrite)
+        in forbiddenWrites.entries) {
+      test('throws for the $description and changes nothing', () async {
+        await completeFirstRound(status: readOnlyStatus);
+        final before = await harness.snapshot();
+
+        await expectLater(
+          forbiddenWrite(),
+          throwsA(isA<AccountMayNotWriteException>()),
+        );
+
+        expect(await harness.snapshot(), before);
+      });
+    }
+
+    test('keeps no command of an action with several', () async {
+      await completeFirstRound(status: readOnlyStatus);
+      final before = await harness.snapshot();
+
+      await expectLater(
+        harness.core.write((transaction) async {
+          await transaction.delete(
+            dataType: testBoard,
+            scopeId: 'board',
+            recordId: 'board',
+          );
+          await transaction.setFields(
+            dataType: testNote,
+            scopeId: personalScopeId,
+            recordId: 'server-note',
+            fields: {testNote.field: 'changed'},
+          );
+        }),
+        throwsA(isA<AccountMayNotWriteException>()),
+      );
+
+      expect(await harness.snapshot(), before);
+    });
+
+    test('queues the delete of a root record as the only command', () async {
+      await completeFirstRound(status: readOnlyStatus);
+
+      await harness.delete(testBoard, 'board', scopeId: 'board');
+
+      final command = (await harness.readCommands()).single;
+      expect((command.kind, command.recordId), ('delete', 'board'));
+      expect(await testBoard.readRecords(harness.database), isEmpty);
+    });
+
+    test('still runs an action that queues nothing and tells it the '
+        'right', () async {
+      await completeFirstRound(status: readOnlyStatus);
+
+      expect(
+        await harness.core.write((transaction) async => transaction.mayWrite),
+        isFalse,
+      );
+    });
+
+    test('does not apply while the status is unknown', () async {
+      await completeFirstRound();
+
+      expect(
+        await harness.core.write((transaction) async => transaction.mayWrite),
+        isTrue,
+      );
+      await harness.setField(testNote, 'server-note', 'changed');
+
+      expect(await harness.readCommands(), hasLength(1));
+    });
+
+    test('ends with the round that brings the right back', () async {
+      await completeFirstRound(status: readOnlyStatus);
+      await expectLater(
+        harness.setField(testNote, 'server-note', 'changed'),
+        throwsA(isA<AccountMayNotWriteException>()),
+      );
+
+      await receiveStatus(creditsStatus);
+      await harness.setField(testNote, 'server-note', 'changed');
+
+      expect(await harness.readCommands(), hasLength(1));
+    });
+
+    test('still withdraws a command held since before', () async {
+      await completeFirstRound(status: creditsStatus);
+      final commandId = await harness.setField(
+        testNote,
+        'server-note',
+        'changed',
+        hold: const Duration(seconds: 2),
+      );
+      await receiveStatus(readOnlyStatus);
+
+      final withdrawn = await harness.core.withdraw(
+        [commandId],
+        (restore) => restore.restoreRecord(
+          dataType: testNote,
+          scopeId: personalScopeId,
+          recordId: 'server-note',
+          fields: {testNote.field: 'original'},
+        ),
+      );
+
+      expect(withdrawn, isTrue);
+      expect(await harness.readCommands(), isEmpty);
+      expect(await testNote.readRecords(harness.database), {
+        'server-note': 'original',
+      });
+    });
   });
 
   group('held write', () {

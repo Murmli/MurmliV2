@@ -11,6 +11,7 @@ import 'generated/schema_v10.dart' as v10;
 import 'generated/schema_v11.dart' as v11;
 import 'generated/schema_v12.dart' as v12;
 import 'generated/schema_v13.dart' as v13;
+import 'generated/schema_v14.dart' as v14;
 import 'generated/schema_v2.dart' as v2;
 import 'generated/schema_v3.dart' as v3;
 import 'generated/schema_v4.dart' as v4;
@@ -1112,6 +1113,92 @@ void main() {
         ]);
         expect(await newDb.select(newDb.accountStatuses).get(), isEmpty);
         expect(await newDb.select(newDb.purchaseReports).get(), isEmpty);
+        final state = await newDb.select(newDb.syncStates).getSingle();
+        expect(
+          (
+            state.accountId,
+            state.deviceId,
+            state.token,
+            state.localStateGeneration,
+            state.firstSyncCompleted,
+            state.lastSyncedAt,
+          ),
+          ('account', 'device', null, 3, 1, 5),
+        );
+      },
+    );
+  });
+
+  test('migration from v13 to v14 keeps the account settings, the account '
+      'status and the queue, adds no choice of the device and discards the '
+      'token', () async {
+    const oldSettings = v13.AccountSettingsData(
+      scopeId: 'personal',
+      language: 'german',
+      sendErrorReports: 0,
+    );
+    const oldReconciliation = v13.AccountSettingsReconciliationsData(id: 1);
+    const oldStatus = v13.AccountStatusesData(
+      scopeId: 'personal',
+      mayWrite: 0,
+      mayShare: 0,
+      mayTakeOverOwnership: 0,
+      refundLocked: 0,
+      reason: 'none',
+    );
+    const oldCommand = v13.SyncCommandsData(
+      sequence: 1,
+      id: 'settings-command',
+      kind: 'setFields',
+      scopeId: 'personal',
+      dataType: 'accountSettings',
+      recordId: 'personal',
+      fields: '{"sendErrorReports":false}',
+      time: 4,
+      failedAttempts: 0,
+    );
+    const oldState = v13.SyncStatesData(
+      id: 1,
+      accountId: 'account',
+      deviceId: 'device',
+      token: 'token',
+      clockOffsetMilliseconds: 0,
+      localStateGeneration: 2,
+      firstSyncCompleted: 1,
+      lastSyncedAt: 5,
+    );
+
+    await verifier.testWithDataIntegrity(
+      oldVersion: 13,
+      newVersion: 14,
+      createOld: v13.DatabaseAtV13.new,
+      createNew: v14.DatabaseAtV14.new,
+      openTestedDatabase: AppDatabase.new,
+      createItems: (batch, oldDb) => batch
+        ..insert(oldDb.accountSettings, oldSettings)
+        ..insert(oldDb.accountSettingsReconciliations, oldReconciliation)
+        ..insert(oldDb.accountStatuses, oldStatus)
+        ..insert(oldDb.syncCommands, oldCommand)
+        ..insert(oldDb.syncStates, oldState),
+      validateItems: (newDb) async {
+        expect(await newDb.select(newDb.accountSettings).get(), [
+          v14.AccountSettingsData.fromJson(oldSettings.toJson()),
+        ]);
+        expect(await newDb.select(newDb.accountSettingsReconciliations).get(), [
+          v14.AccountSettingsReconciliationsData.fromJson(
+            oldReconciliation.toJson(),
+          ),
+        ]);
+        expect(await newDb.select(newDb.accountStatuses).get(), [
+          v14.AccountStatusesData.fromJson(oldStatus.toJson()),
+        ]);
+        expect(await newDb.select(newDb.syncCommands).get(), [
+          v14.SyncCommandsData.fromJson(oldCommand.toJson()),
+        ]);
+        expect(
+          await newDb.select(newDb.accountSettingsOverrides).get(),
+          isEmpty,
+        );
         final state = await newDb.select(newDb.syncStates).getSingle();
         expect(
           (

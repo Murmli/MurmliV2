@@ -11,7 +11,8 @@ String? shoppingWriteMessage(
   return switch (result) {
     ShoppingWritten() ||
     ShoppingNotReady() ||
-    ShoppingListUnavailable() => null,
+    ShoppingListUnavailable() ||
+    ShoppingAccountMayNotWrite() => null,
     ShoppingListNotOwned() =>
       translations.shoppingList.sharing.members.ended.notOwner.message,
     ShoppingLimitExceeded(:final limit) => switch (limit) {

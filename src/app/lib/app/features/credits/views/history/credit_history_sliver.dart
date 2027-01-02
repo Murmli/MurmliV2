@@ -7,6 +7,7 @@ import '../../../../ui_kit/components/lists/placeholder_rows.dart';
 import '../../../../ui_kit/components/lists/section_label.dart';
 import '../../../../ui_kit/components/notices/inline_notice.dart';
 import '../../../../ui_kit/components/sections/card_sliver.dart';
+import '../../../../ui_kit/foundations/app_colors.dart';
 import '../../../../ui_kit/foundations/app_spacing.dart';
 import '../../../../ui_kit/foundations/app_symbols.dart';
 import '../../models/credit_booking.dart';
@@ -20,12 +21,14 @@ const _placeholderRowCount = 3;
 class CreditHistorySliver extends StatelessWidget {
   const CreditHistorySliver({
     required this.state,
+    required this.isRefundLocked,
     required this.onLoadOlder,
     required this.onRetry,
     super.key,
   });
 
   final CreditHistoryState state;
+  final bool isRefundLocked;
   final VoidCallback onLoadOlder;
   final VoidCallback onRetry;
 
@@ -44,6 +47,21 @@ class CreditHistorySliver extends StatelessWidget {
             child: SectionLabel(text: texts.history.section),
           ),
         ),
+        if (isRefundLocked)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsetsDirectional.only(
+                start: AppSpacing.space4,
+                end: AppSpacing.space4,
+                bottom: AppSpacing.space8,
+              ),
+              child: Text(
+                texts.refundLocked.history,
+                style: TextTheme.of(context).bodyMedium
+                    ?.copyWith(color: context.colors.inkSecondary),
+              ),
+            ),
+          ),
         switch (state) {
           CreditHistoryLoading() => SliverToBoxAdapter(
             child: Semantics(
