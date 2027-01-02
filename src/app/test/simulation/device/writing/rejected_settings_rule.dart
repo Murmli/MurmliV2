@@ -67,6 +67,7 @@ class RejectedSettingsRule {
       for (final exchange in exchanges) ..._apply(exchange, expected),
     };
     _count(overrides, mayWrite: mayWrite);
+    final previousOverrides = _overrides;
     _overrides = overrides;
     if (mayWrite == null) {
       return const [];
@@ -89,6 +90,10 @@ class RejectedSettingsRule {
         if (overrides[field] != expected[field])
           '$_deviceName: keeps $field ${overrides[field]} to itself after its '
               'rejection instead of ${expected[field]}',
+      for (final MapEntry(key: field, :value) in previousOverrides.entries)
+        if (!overrides.containsKey(field) && !rejectedFields.contains(field))
+          '$_deviceName: no longer keeps $field $value to itself although the '
+              'account may not write',
     ];
   }
 

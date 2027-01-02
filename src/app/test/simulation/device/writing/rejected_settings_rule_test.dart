@@ -224,6 +224,18 @@ void main() {
       expect(check(_english), [contains('keeps language english')]);
     });
 
+    test('reports a kept setting that disappears without a rejection', () {
+      check(_english);
+
+      expect(check(const {}), [contains('no longer keeps language english')]);
+    });
+
+    test('accepts another value chosen for a kept setting', () {
+      check(_english);
+
+      expect(check(_german), isEmpty);
+    });
+
     test('reports every value of a device that may write', () {
       expect(check(_english, mayWrite: true), [contains('still keeps')]);
       expect(check(_english, mayWrite: null), isEmpty);
