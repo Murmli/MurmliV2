@@ -3,7 +3,9 @@ import 'package:drift/drift.dart';
 import 'app_database.steps.dart';
 import 'tables/account_profile_tables.dart';
 import 'tables/account_settings_tables.dart';
+import 'tables/account_status_tables.dart';
 import 'tables/credit_tables.dart';
+import 'tables/purchase_tables.dart';
 import 'tables/shopping_list_tables.dart';
 import 'tables/sync_tables.dart';
 
@@ -24,13 +26,15 @@ part 'app_database.g.dart';
     ShoppingListItemRecipes,
     ShoppingCategoryOrders,
     CreditSnapshots,
+    AccountStatuses,
+    PurchaseReports,
   ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 12;
+  int get schemaVersion => 13;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -122,6 +126,10 @@ class AppDatabase extends _$AppDatabase {
         ),
         from11To12: (migrator, schema) =>
             transaction(() => migrator.createTable(schema.creditSnapshots)),
+        from12To13: (migrator, schema) => transaction(() async {
+          await migrator.createTable(schema.accountStatuses);
+          await migrator.createTable(schema.purchaseReports);
+        }),
       ),
     );
     final foreignKeyViolations = await customSelect('PRAGMA foreign_key_check')

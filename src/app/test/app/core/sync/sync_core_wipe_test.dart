@@ -74,6 +74,18 @@ void main() {
           ),
         );
     await database
+        .into(database.accountStatuses)
+        .insert(
+          AccountStatusesCompanion.insert(
+            scopeId: 'personal',
+            mayWrite: true,
+            mayShare: true,
+            mayTakeOverOwnership: true,
+            refundLocked: false,
+            reason: 'subscription',
+          ),
+        );
+    await database
         .into(database.accountSettings)
         .insert(
           AccountSettingsCompanion.insert(
@@ -145,6 +157,17 @@ void main() {
             id: const Value(1),
             response: '{"balance":5}',
             fetchedAt: 1,
+          ),
+        );
+    await database
+        .into(database.purchaseReports)
+        .insert(
+          PurchaseReportsCompanion.insert(
+            id: const Value(1),
+            customerInfoRequestedAt: const Value(1),
+            acceptedAt: const Value(2),
+            awaitsConfirmation: true,
+            takesLonger: false,
           ),
         );
   }

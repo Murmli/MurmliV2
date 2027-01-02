@@ -755,7 +755,8 @@
     }
   },
   "credits": {
-    "title": "Credits",
+    "title": "Subscription and credits",
+    "withoutBalance": "Credits",
     "openDetails": "Show balance, prices and history",
     "loading": "Loading your credits …",
     "balance": {
@@ -841,6 +842,39 @@
       "failedTitle": "The server isn't responding right now",
       "failedHint": "Please try again later.",
       "retry": "Try again"
+    },
+    "subscription": {
+      "card": {
+        "loading": "Loading your subscription …",
+        "none": "No subscription",
+        "confirming": {
+          "title": "Confirming your purchase",
+          "hint": "There's nothing else you need to do."
+        },
+        "takesLonger": {
+          "title": "Confirmation is taking longer",
+          "hint": "The store has completed the purchase, the confirmation is still on its way."
+        },
+        "active": "Subscription active",
+        "renewsAt": "Renews on ${date: DateFormat(\"MMM d, y\")}",
+        "cancelled": "Subscription cancelled",
+        "endsAt": "Runs until ${date: DateFormat(\"MMM d, y\")}",
+        "unavailable": {
+          "title": "Subscription status unavailable right now",
+          "hint": "Tap to try again."
+        }
+      },
+      "notices": {
+        "otherAccount": {
+          "title": "Subscription belongs to another account",
+          "message": "The subscription from your store account belongs to another Murmli account and stays there as long as it's active."
+        },
+        "alreadyPurchased": {
+          "title": "You already have this subscription",
+          "message": "Your store account already has the subscription. Open the subscription again and tap “Restore purchases”. The store then checks whether you can use it with this account."
+        },
+        "confirm": "Got it"
+      }
     }
   },
   "relativeTime": {

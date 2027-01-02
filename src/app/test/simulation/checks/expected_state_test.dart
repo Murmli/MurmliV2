@@ -258,6 +258,37 @@ void main() {
     });
   });
 
+  group('account status', () {
+    test('apply_ChangedStatus_KeepsTheOneNamedLast', () {
+      for (final mayWrite in [true, false]) {
+        recorder.record(
+          scopes: [
+            personalBlock(records: [statusRecord(mayWrite: mayWrite)]),
+          ],
+        );
+      }
+      recorder.record(scopes: [personalBlock()]);
+
+      expect(expectedSnapshot()['account_statuses'], {
+        personalScopeId: statusRow(mayWrite: false),
+      });
+    });
+
+    test('apply_StatusInList_Fails', () {
+      recordItem();
+      recorder.record(
+        scopes: [
+          listBlock('list', records: [statusRecord(recordId: 'list')]),
+        ],
+      );
+
+      expect(
+        expectedSnapshot,
+        failsWith('names the unknown record accountStatus list'),
+      );
+    });
+  });
+
   group('notes', () {
     Json? noteRow() => expectedSnapshot()['simulation_notes']!['note'];
 

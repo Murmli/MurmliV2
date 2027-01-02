@@ -7,6 +7,8 @@ import 'package:app/app/core/router/app_router.dart';
 import 'package:app/app/core/sync/sync_core.dart';
 import 'package:app/app/core/sync/sync_round_outcome.dart';
 import 'package:app/app/features/credits/credits_page.dart';
+import 'package:app/app/features/credits/customer_center_page.dart';
+import 'package:app/app/features/credits/paywall_page.dart';
 import 'package:app/app/features/home/home_page.dart';
 import 'package:app/app/features/home/home_tab.dart';
 import 'package:app/app/features/home/tabs/chat_page.dart';
@@ -121,6 +123,30 @@ void main() {
         expect(find.byType(OnboardingPage), findsOneWidget);
       },
     );
+
+    for (final (description, route, page) in [
+      ('paywall', const PaywallRoute(), PaywallPage),
+      ('customer center', const CustomerCenterRoute(), CustomerCenterPage),
+    ]) {
+      testWidgets(
+        'navigating to the $description while signed out shows the onboarding '
+        'page',
+        (tester) async {
+          await pumpApp(tester);
+
+          unawaited(
+            tester
+                .element(find.byType(OnboardingPage))
+                .router
+                .push<Object?>(route),
+          );
+          await tester.pumpAndSettle();
+
+          expect(find.byType(page), findsNothing);
+          expect(find.byType(OnboardingPage), findsOneWidget);
+        },
+      );
+    }
 
     Future<ProviderContainer> pumpWithProfile(
       WidgetTester tester,

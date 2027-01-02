@@ -48,6 +48,8 @@ enum AccountDeletionResult {
   sessionEnded,
 }
 
+enum SessionEndReason { signedOut, accountMayBeDeleted }
+
 @Riverpod(keepAlive: true)
 class SignedInAccount extends _$SignedInAccount {
   late final Future<void> _googleSignInInitialization = GoogleSignInPlatform
@@ -62,6 +64,11 @@ class SignedInAccount extends _$SignedInAccount {
   AccessToken? _accessToken;
   final _accessTokensOfSession = <String>{};
   Future<AccessToken?>? _renewal;
+  SessionEndReason? _lastEndReason;
+
+  /// Why the last signed-in account of this process stopped being signed in,
+  /// already set when listeners learn of the end. A failed sign-in keeps it.
+  SessionEndReason? get lastEndReason => _lastEndReason;
 
   @override
   Account? build() => null;
@@ -238,17 +245,26 @@ class SignedInAccount extends _$SignedInAccount {
         return SignOutResult.authUnreachable;
       }
     }
-    await _endSession();
+    await _endSession(SessionEndReason.signedOut);
     return SignOutResult.signedOut;
   }
 
   /// Stays signed in and returns false when the stored session cannot be
   /// removed, because auth still accepts it and restore would sign in again.
-  Future<bool> signOutLocally() async {
+  Future<bool> signOutLocally() =>
+      _endSessionLocally(SessionEndReason.signedOut);
+
+  /// For an account that the API reports as gone. Like [signOutLocally] it
+  /// stays signed in and returns false when the stored session cannot be
+  /// removed.
+  Future<bool> signOutOfGoneAccount() =>
+      _endSessionLocally(SessionEndReason.accountMayBeDeleted);
+
+  Future<bool> _endSessionLocally(SessionEndReason reason) async {
     if (!await _deleteStoredSession()) {
       return false;
     }
-    _clearSession();
+    _clearSession(reason);
     return true;
   }
 
@@ -272,7 +288,7 @@ class SignedInAccount extends _$SignedInAccount {
           ? AccountDeletionResult.sessionEnded
           : AccountDeletionResult.failed;
     }
-    await _endSession();
+    await _endSession(SessionEndReason.accountMayBeDeleted);
     return switch (response.data) {
       {'appleRevocationFailed': true} =>
         AccountDeletionResult.deletedWithoutAppleRevocation,
@@ -339,7 +355,7 @@ class SignedInAccount extends _$SignedInAccount {
     } on DioException catch (error) {
       if (error.response?.statusCode == 401) {
         if (_sessionToken == sessionToken) {
-          await _endSession();
+          await _endSession(SessionEndReason.accountMayBeDeleted);
         }
         return null;
       }
@@ -365,13 +381,16 @@ class SignedInAccount extends _$SignedInAccount {
     return accessToken;
   }
 
-  Future<void> _endSession() async {
-    _clearSession();
+  Future<void> _endSession(SessionEndReason reason) async {
+    _clearSession(reason);
     await _deleteStoredSession();
   }
 
-  void _clearSession() {
+  void _clearSession(SessionEndReason reason) {
     _startSession(null);
+    if (state != null) {
+      _lastEndReason = reason;
+    }
     state = null;
   }
 
@@ -402,7 +421,7 @@ class SignedInAccount extends _$SignedInAccount {
   }
 
   Future<void> _abandonSession(String sessionToken) async {
-    await _endSession();
+    await _endSession(SessionEndReason.signedOut);
     unawaited(_signOutAbandonedSession(sessionToken));
   }
 
@@ -443,6 +462,7 @@ class SignedInAccount extends _$SignedInAccount {
           sessionToken: sessionToken,
           account: Account(
             id: id,
+            isConfirmed: true,
             profileAtSignIn: accountProfileOf(response.data),
           ),
         );

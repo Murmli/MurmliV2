@@ -53,6 +53,7 @@ void main() {
       personalBlock(
         records: [
           profileRecord(),
+          statusRecord(),
           {
             'dataType': 'accountSettings',
             'id': personalScopeId,
@@ -114,6 +115,7 @@ void main() {
         'displayNameConfirmed': false,
       },
     });
+    expect(mirror.snapshot['account_statuses'], {personalScopeId: statusRow()});
     expect(mirror.snapshot['account_settings'], {
       personalScopeId: {
         'scopeId': personalScopeId,

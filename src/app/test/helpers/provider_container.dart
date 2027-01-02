@@ -12,6 +12,8 @@ import 'package:app/app/core/flavor/flavor_provider.dart';
 import 'package:app/app/core/links/incoming_links_provider.dart';
 import 'package:app/app/core/logging/talker_provider.dart';
 import 'package:app/app/core/network/network_available_provider.dart';
+import 'package:app/app/core/purchases/sdk/purchases_gateway.dart';
+import 'package:app/app/core/purchases/sdk/purchases_gateway_provider.dart';
 import 'package:app/app/core/storage/shared_preferences_provider.dart';
 import 'package:app/app/core/time/clock_provider.dart';
 import 'package:clock/clock.dart';
@@ -23,6 +25,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:talker/talker.dart';
 
 import 'fakes/crash_reporter.dart';
+import 'fakes/purchases_gateway.dart';
 
 ProviderContainer createContainer(
   SharedPreferencesWithCache preferences, {
@@ -32,6 +35,7 @@ ProviderContainer createContainer(
   Clock? clock,
   Map<String, String>? secureStorage,
   AppDatabase? database,
+  PurchasesGateway? purchasesGateway,
   bool networkAvailable = true,
   Stream<String>? incomingLinks,
   List<Override> overrides = const [],
@@ -44,6 +48,9 @@ ProviderContainer createContainer(
         Talker(settings: TalkerSettings(useConsoleLogs: false)),
       ),
       crashReporterProvider.overrideWithValue(RecordingCrashReporter()),
+      purchasesGatewayProvider.overrideWithValue(
+        purchasesGateway ?? FakePurchasesGateway(),
+      ),
       networkAvailableProvider.overrideWithBuild(
         (ref, notifier) => networkAvailable,
       ),
@@ -71,3 +78,8 @@ ProviderContainer createContainer(
     ],
   );
 }
+
+String logOf(ProviderContainer container) => [
+  for (final entry in container.read(talkerProvider).history)
+    '${entry.generateTextMessage()} ${entry.exception} ${entry.error}',
+].join('\n');

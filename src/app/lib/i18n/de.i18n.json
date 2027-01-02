@@ -755,7 +755,8 @@
     }
   },
   "credits": {
-    "title": "Credits",
+    "title": "Abo und Credits",
+    "withoutBalance": "Credits",
     "openDetails": "Kontostand, Preise und Verlauf anzeigen",
     "loading": "Deine Credits werden geladen …",
     "balance": {
@@ -841,6 +842,39 @@
       "failedTitle": "Der Server antwortet gerade nicht",
       "failedHint": "Versuche es später noch einmal.",
       "retry": "Noch einmal versuchen"
+    },
+    "subscription": {
+      "card": {
+        "loading": "Dein Abo wird geladen …",
+        "none": "Kein Abo",
+        "confirming": {
+          "title": "Kauf wird bestätigt",
+          "hint": "Du musst nichts weiter tun."
+        },
+        "takesLonger": {
+          "title": "Bestätigung dauert länger",
+          "hint": "Der Store hat den Kauf abgeschlossen, die Bestätigung dauert noch."
+        },
+        "active": "Abo aktiv",
+        "renewsAt": "Verlängert sich am ${date: DateFormat(\"dd.MM.yyyy\")}",
+        "cancelled": "Abo gekündigt",
+        "endsAt": "Läuft bis ${date: DateFormat(\"dd.MM.yyyy\")}",
+        "unavailable": {
+          "title": "Abo-Stand gerade nicht abrufbar",
+          "hint": "Tippe, um es noch einmal zu versuchen."
+        }
+      },
+      "notices": {
+        "otherAccount": {
+          "title": "Abo gehört zu einem anderen Konto",
+          "message": "Das Abo aus deinem Store-Konto gehört zu einem anderen Murmli-Konto und bleibt dort, solange es aktiv ist."
+        },
+        "alreadyPurchased": {
+          "title": "Du hast dieses Abo schon",
+          "message": "In deinem Store-Konto gibt es das Abo bereits. Öffne das Abo noch einmal und tippe auf „Käufe wiederherstellen“. Dann prüft der Store, ob du es mit diesem Konto nutzen kannst."
+        },
+        "confirm": "Verstanden"
+      }
     }
   },
   "relativeTime": {

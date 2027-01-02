@@ -6,6 +6,7 @@ import '../../device/device_snapshot.dart';
 import '../../recording/membership/membership_operation.dart';
 import '../../recording/order/event_span.dart';
 import '../../recording/sync_book.dart';
+import '../../recording/token_state.dart';
 import '../expected_rows.dart';
 import '../expected_state.dart';
 import '../membership/expected_member.dart';
@@ -28,6 +29,12 @@ typedef _State = ({
 
   /// The whole request of that operation.
   EventSpan? operation,
+});
+
+typedef _NamedStatus = ({
+  Map<String, Object?> fields,
+  int databaseIdentityHash,
+  ScopeVersion? scopeVersion,
 });
 
 /// Every state of the membership since no request was open the last time.
@@ -58,6 +65,7 @@ class MembershipHistory {
 
   final _personalScopeIdsByUserName = <String, String>{};
   final _nameConfirmationsByUserName = <String, bool>{};
+  final _statusesByUserName = <String, _NamedStatus>{};
 
   final _usersWithFirstList = <String>{};
 
@@ -103,7 +111,11 @@ class MembershipHistory {
     return [
       for (final (exchange, response) in answered)
         for (final block in response.scopes)
-          if (!_addNamedScope(block, userName: exchange.userName))
+          if (!_addNamedScope(
+            block,
+            userName: exchange.userName,
+            tokenState: response.tokenState,
+          ))
             'access: the response to ${exchange.deviceName} names the unknown '
                 'scope ${block.scopeId} (${block.kind})',
     ];
@@ -111,7 +123,11 @@ class MembershipHistory {
 
   /// The server creates only the personal scope with the profile and the first
   /// list of each account by itself.
-  bool _addNamedScope(SyncScopeBlock block, {required String userName}) {
+  bool _addNamedScope(
+    SyncScopeBlock block, {
+    required String userName,
+    required TokenState tokenState,
+  }) {
     final scopeId = block.scopeId;
     if (block.kind == personalKind) {
       for (final record in block.records) {
@@ -122,6 +138,12 @@ class MembershipHistory {
             () => fields['displayNameConfirmed']! as bool,
           );
           _latest.learnDisplayName(userName, fields['displayName']! as String);
+        } else if (record.dataType == accountStatus) {
+          _learnStatus(userName, (
+            fields: record.fields! as Map<String, Object?>,
+            databaseIdentityHash: tokenState.databaseIdentityHash,
+            scopeVersion: tokenState.scopeVersions[scopeId],
+          ));
         }
       }
       return _personalScopeIdsByUserName.putIfAbsent(userName, () => scopeId) ==
@@ -136,6 +158,24 @@ class MembershipHistory {
     }
     _latest.addScope(scopeId, ownerName: userName);
     return true;
+  }
+
+  /// Of overlapping requests, the one the server processed first can end last,
+  /// so only the version of the scope tells which status is newer.
+  void _learnStatus(String userName, _NamedStatus status) {
+    if (_statusesByUserName[userName]
+        case (
+          fields: _,
+          :final databaseIdentityHash,
+          scopeVersion: (:final epoch, :final version),
+        )
+        when databaseIdentityHash == status.databaseIdentityHash) {
+      if (status.scopeVersion case final named?
+          when named.epoch == epoch && named.version < version) {
+        return;
+      }
+    }
+    _statusesByUserName[userName] = status;
   }
 
   /// Has to see every operation in its order, each before the answers that
@@ -336,6 +376,7 @@ class MembershipHistory {
     };
     final formerName = _latest.endAccount(userName);
     _nameConfirmationsByUserName.remove(userName);
+    _statusesByUserName.remove(userName);
     _usersWithFirstList.remove(userName);
     return (endedScopeIds: endedScopeIds, formerName: formerName);
   }
@@ -348,8 +389,8 @@ class MembershipHistory {
   bool isPersonalScopeOf(String userName, String scopeId) =>
       _personalScopeIdsByUserName[userName] == scopeId;
 
-  /// The scopes of the user with their members and the profile, but without any
-  /// other record.
+  /// The scopes of the user with their members, the profile and the status, but
+  /// without any other record.
   DeviceSnapshot snapshotWithoutRecords(String userName) {
     final snapshot = emptySnapshot();
     void addScope(String scopeId, String kind) =>
@@ -368,6 +409,17 @@ class MembershipHistory {
             'displayName': _latest.displayNameOf(userName),
             'displayNameConfirmed': isConfirmed,
           },
+          createdAt: 0,
+          changedAt: 0,
+          changedBy: null,
+        );
+      }
+      if (_statusesByUserName[userName] case final status?) {
+        snapshot[tableOf(accountStatus)]![scopeId] = rowOf(
+          accountStatus,
+          scopeId: scopeId,
+          recordId: scopeId,
+          fields: status.fields,
           createdAt: 0,
           changedAt: 0,
           changedBy: null,

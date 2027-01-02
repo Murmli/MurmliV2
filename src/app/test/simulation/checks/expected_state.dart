@@ -102,7 +102,7 @@ class ExpectedState {
           scope.records[(
             dataType: accountProfile,
             recordId: scopeId,
-          )] = _ExpectedRecord.profile({
+          )] = _ExpectedRecord.writtenByServer({
             'displayName': displayName,
             'displayNameConfirmed': true,
           });
@@ -321,6 +321,7 @@ class ExpectedState {
       );
     }
     _readProfile(block, scope, userName: userName);
+    _readStatus(block, scope);
     for (final record in block.records) {
       if (!scope.records.containsKey((
         dataType: record.dataType,
@@ -361,10 +362,28 @@ class ExpectedState {
         scope.records.putIfAbsent((
           dataType: accountProfile,
           recordId: record.id,
-        ), () => _ExpectedRecord.profile(fields));
+        ), () => _ExpectedRecord.writtenByServer(fields));
         _membership.learnDisplayName(
           userName,
           fields['displayName']! as String,
+        );
+      }
+    }
+  }
+
+  /// The server can change the status at any time, so the latest answer that
+  /// names it holds.
+  void _readStatus(SyncScopeBlock block, _ExpectedScope scope) {
+    if (scope.personalOf == null) {
+      return;
+    }
+    for (final record in block.records) {
+      if (record.dataType == accountStatus && record.id == block.scopeId) {
+        scope.records[(
+          dataType: accountStatus,
+          recordId: record.id,
+        )] = _ExpectedRecord.writtenByServer(
+          record.fields! as Map<String, Object?>,
         );
       }
     }
@@ -434,7 +453,7 @@ class _ExpectedRecord {
     _groupTimes['name'] = createdAt;
   }
 
-  _ExpectedRecord.profile(this.fields)
+  _ExpectedRecord.writtenByServer(this.fields)
     : createdAt = 0,
       changedAt = 0,
       createdBy = null;

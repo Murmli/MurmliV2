@@ -5,6 +5,7 @@ import 'package:app/app/features/credits/models/credit_history_state.dart';
 import 'package:app/app/features/credits/models/credit_snapshot.dart';
 import 'package:app/app/features/credits/models/credits.dart';
 import 'package:app/app/features/credits/models/credits_state.dart';
+import 'package:app/app/features/credits/models/subscription/subscription_card_state.dart';
 
 final _periodEnd = DateTime(2026, 6, 1);
 
@@ -14,6 +15,11 @@ final sampleCreditExpirations = [
   CreditExpiration(amount: 5, expiresAt: _periodEnd),
   CreditExpiration(amount: 7, expiresAt: DateTime(2026, 7, 9)),
 ];
+
+final sampleRunningSubscription = SubscriptionCardRunning(
+  isCancelled: false,
+  endsOrRenewsAt: _periodEnd,
+);
 
 const sampleCreditPrices = [
   CreditPrice(actionKind: CreditActionKind.refineShoppingListItem, price: 3),

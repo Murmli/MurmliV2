@@ -63,6 +63,7 @@ class ExchangeRecorder {
           'shoppingListItem',
           'shoppingCategoryOrder',
           'accountProfile',
+          'accountStatus',
           'accountSettings',
           'testNote',
         ],
@@ -252,6 +253,28 @@ Json profileRecord({
   'dataType': 'accountProfile',
   'id': recordId,
   'fields': {'displayName': displayName, 'displayNameConfirmed': false},
+};
+
+Json statusRecord({String recordId = personalScopeId, bool mayWrite = true}) =>
+    {
+      'dataType': 'accountStatus',
+      'id': recordId,
+      'fields': {
+        'mayWrite': mayWrite,
+        'mayShare': true,
+        'mayTakeOverOwnership': true,
+        'refundLocked': false,
+        'reason': 'test',
+      },
+    };
+
+Json statusRow({String scopeId = personalScopeId, bool mayWrite = true}) => {
+  'scopeId': scopeId,
+  'mayWrite': mayWrite,
+  'mayShare': true,
+  'mayTakeOverOwnership': true,
+  'refundLocked': false,
+  'reason': 'test',
 };
 
 Json listBlock(

@@ -3,11 +3,14 @@ import 'dart:async';
 import 'package:app/app/core/account_profile/account_profile.dart';
 import 'package:app/app/core/api/problems/api_failure_reader.dart';
 import 'package:app/app/core/authentication/account.dart';
+import 'package:app/app/core/authentication/confirmed_account_id_provider.dart';
 import 'package:app/app/core/authentication/signed_in_account_provider.dart';
 import 'package:app/app/core/crash_reporting/crash_reporter_provider.dart';
 import 'package:app/app/core/flavor/flavor.dart';
 import 'package:app/app/core/haptics/haptics_enabled_provider.dart';
 import 'package:app/app/core/lifecycle/app_foreground_provider.dart';
+import 'package:app/app/core/purchases/report/purchase_reporter_provider.dart';
+import 'package:app/app/core/purchases/subscription/purchases_account_provider.dart';
 import 'package:app/app/core/storage/preference_keys.dart';
 import 'package:app/app/features/onboarding/onboarding_page.dart';
 import 'package:app/app/features/settings/account_page.dart';
@@ -474,6 +477,23 @@ void main() {
 
       setUpAll(() async => englishTranslations = await AppLocale.en.build());
 
+      /// Keeps the purchase providers alive like startApp, so their request
+      /// for the account id is over before a test records the deletion.
+      Future<void> startPurchases(
+        WidgetTester tester,
+        ProviderContainer container,
+      ) async {
+        recordAuthenticationRequests(
+          container,
+          respondFromApi: (_) async => jsonResponse({'id': 'account'}),
+        );
+        container
+          ..listen(purchasesAccountProvider, (_, _) {})
+          ..listen(purchaseReporterProvider, (_, _) {});
+        await tester.pumpAndSettle();
+        expect(container.read(confirmedAccountIdProvider), 'account');
+      }
+
       Future<ProviderContainer> openAccountPageWithStoredPreferences(
         WidgetTester tester, {
         required bool isCrashReportingEnabled,
@@ -487,6 +507,7 @@ void main() {
           },
           signedInAccount: const Account(id: 'account'),
         );
+        await startPurchases(tester, container);
         await tester.tap(
           find.byTooltip(englishTranslations.home.settingsTooltip),
         );
@@ -536,6 +557,7 @@ void main() {
         'tapping delete account and canceling the dialog sends no request and stays signed in on the account page',
         (tester) async {
           final container = await openAccountPage(tester);
+          await startPurchases(tester, container);
           final requests = recordAuthenticationRequests(container);
 
           await tapSettingsRow(tester, translations.account.deleteAccount);
@@ -557,6 +579,7 @@ void main() {
         'sliding only partway and releasing sends no request, keeps the dialog open and stays signed in',
         (tester) async {
           final container = await openAccountPage(tester);
+          await startPurchases(tester, container);
           final requests = recordAuthenticationRequests(container);
           await tapSettingsRow(tester, translations.account.deleteAccount);
 
@@ -690,6 +713,7 @@ void main() {
         'tapping delete account again while the deletion is pending shows a progress indicator and sends no second request',
         (tester) async {
           final container = await openAccountPage(tester);
+          await startPurchases(tester, container);
           final pendingDeletion = Completer<ResponseBody>();
           final requests = recordAuthenticationRequests(
             container,
@@ -722,6 +746,7 @@ void main() {
           flavor: Flavor.development,
           signedInAccount: const Account(id: 'account'),
         );
+        await startPurchases(tester, container);
         await tester.tap(
           find.byTooltip(germanTranslations.home.settingsTooltip),
         );
@@ -790,6 +815,7 @@ void main() {
         'leaving and reopening the account page while the deletion is pending keeps sign out and delete account disabled',
         (tester) async {
           final container = await openAccountPage(tester);
+          await startPurchases(tester, container);
           final pendingDeletion = Completer<ResponseBody>();
           recordAuthenticationRequests(
             container,
