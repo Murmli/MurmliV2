@@ -41,7 +41,15 @@ class AccountActions extends _$AccountActions {
 
   Future<AccountDeletionResult> delete() =>
       _whileRunning(AccountAction.deletion, () async {
+        final account = ref.read(signedInAccountProvider);
         await _reportOpenPurchase();
+        final accountAfterReport = ref.read(signedInAccountProvider);
+        if (!identical(accountAfterReport, account)) {
+          if (accountAfterReport == null) {
+            await _removeDeviceData();
+          }
+          return AccountDeletionResult.sessionEnded;
+        }
         final result = await ref
             .read(signedInAccountProvider.notifier)
             .deleteAccount();
