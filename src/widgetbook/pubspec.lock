@@ -336,6 +336,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.3.1"
+  equatable:
+    dependency: transitive
+    description:
+      name: equatable
+      sha256: ea36e500cbf0ec18361deabca755434f73e42fe53c5130021c7e2d6b5ebe1702
+      url: "https://pub.dev"
+    source: hosted
+    version: "3.0.0"
   fake_async:
     dependency: transitive
     description:
@@ -900,6 +908,22 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.7.0"
+  purchases_flutter:
+    dependency: transitive
+    description:
+      name: purchases_flutter
+      sha256: "62019f9d777428fa38206f237bb5cb06e39199d30541a2a950a3b9e85fe06245"
+      url: "https://pub.dev"
+    source: hosted
+    version: "12.6.2"
+  purchases_ui_flutter:
+    dependency: transitive
+    description:
+      name: purchases_ui_flutter
+      sha256: e98dead076ca486dc5b3cd0e4d8556357b78e7f1868cedcef43c08d2f6c4a55f
+      url: "https://pub.dev"
+    source: hosted
+    version: "12.6.2"
   qr:
     dependency: transitive
     description:

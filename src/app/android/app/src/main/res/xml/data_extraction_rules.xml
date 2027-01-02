@@ -2,8 +2,18 @@
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="file" path="local-data/" />
+        <exclude domain="sharedpref" path="com_revenuecat_purchases_preferences.xml" />
+        <exclude domain="sharedpref" path="de.murmli.app_preferences_etags_v3.xml" />
+        <exclude domain="sharedpref" path="de.murmli.app.dev_preferences_etags_v3.xml" />
+        <exclude domain="sharedpref" path="com.revenuecat.purchases.transaction_metadata.goog_dKaKwxLNsDHWGgotUVogEZKTmWy.xml" />
+        <exclude domain="file" path="RevenueCat/" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="file" path="local-data/" />
+        <exclude domain="sharedpref" path="com_revenuecat_purchases_preferences.xml" />
+        <exclude domain="sharedpref" path="de.murmli.app_preferences_etags_v3.xml" />
+        <exclude domain="sharedpref" path="de.murmli.app.dev_preferences_etags_v3.xml" />
+        <exclude domain="sharedpref" path="com.revenuecat.purchases.transaction_metadata.goog_dKaKwxLNsDHWGgotUVogEZKTmWy.xml" />
+        <exclude domain="file" path="RevenueCat/" />
     </device-transfer>
 </data-extraction-rules>
